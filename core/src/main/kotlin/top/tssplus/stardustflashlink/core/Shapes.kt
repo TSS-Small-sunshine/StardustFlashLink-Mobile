@@ -16,7 +16,11 @@ object Shapes {
     fun ipv4OrEmpty(value: String?): String {
         val v = value?.trim().orEmpty()
         val m = IPV4.matchEntire(v) ?: return ""
-        return if (m.groupValues.drop(1).all { it.toIntOrNull() in 0..255 }) v else ""
+        val ok = m.groupValues.drop(1).all { part ->
+            val n = part.toIntOrNull()
+            n != null && n in 0..255
+        }
+        return if (ok) v else ""
     }
 
     /**
