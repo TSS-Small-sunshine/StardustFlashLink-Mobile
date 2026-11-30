@@ -10,9 +10,14 @@ Android 版校园网（Dr.COM / ePortal）自动登录客户端。原生 Kotlin 
 | 项 | 状态 |
 | --- | --- |
 | 认证协议 | ✅ 2026-11-30 真机验证通过（见 [docs/认证协议.md](docs/认证协议.md)） |
-| 协议层 `:core` | ✅ 纯 Kotlin + 单测（参数解析 / URL 拼装 / JSONP 解析 / 退避） |
-| Compose UI | ✅ 三屏（状态 / 配置 / 日志）+ HyperOS 保活引导页 |
-| 前台服务 / 保活 | ✅ 状态机已接（探测 → 发现 → 登录 → 退避），换网立即重试 |
+| 协议层 `:core` | ✅ 纯 Kotlin + 109 项单测（参数解析 / URL 拼装 / JSONP / 退避 / 方案 / 守卫 / 指标） |
+| 运营商后缀 | ✅ `@yd` / `@dx` / `@lt`（默认校园用户，行为不变） |
+| 多套配置方案 | ✅ 方案只装位置相关字段，可按 Wi-Fi 自动切换（账号密码不进方案） |
+| 网络位置守卫 | ✅ SSID / 网段白名单，fail-open；不在校园网不发认证请求 |
+| Compose UI | ✅ 参照 FlClash 的移动端语言：悬浮底栏 4 tab（状态 / 配置 / 日志 / 关于） |
+| 前台服务 / 保活 | ✅ 状态机（探测 → 发现 → 登录 → 退避）+ 换网立即重试 + Doze 兜底闹钟 |
+| 日志 / 诊断 | ✅ 文件日志（512 KB × 3 轮转，自动脱敏）+ 导出 + 脱敏诊断包 |
+| 连接质量 | ✅ 在线率 / 掉线重登 / 平均恢复耗时（近 7 天，从日志推导） |
 | 密码存储 | ✅ Android Keystore AES-256-GCM 加密（明文自动迁移） |
 | HyperOS 适配 | ✅ 引导页 + 清单（见 [docs/保活-HyperOS.md](docs/保活-HyperOS.md)） |
 
@@ -54,7 +59,7 @@ StardustFlashLink-Mobile/
 ## 版本
 
 版本号规则沿用 Windows 线的四段式，但代号独立：**北斗七星系列**。
-当前：`2.0.1.0` — **天枢 Dubhe**。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
+当前：`2.0.2.0` — **天枢 Dubhe**。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
 
 ## 免责声明
 

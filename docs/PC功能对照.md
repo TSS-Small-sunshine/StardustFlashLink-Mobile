@@ -51,3 +51,24 @@
 - 配置项与后缀白名单：`02-DEV-开发测试/联网_service.py`（`ALLOWED_SUFFIXES` / `LOG_ROTATE_BACKUPS`）
 - Web 接口与界面文案：`02-DEV-开发测试/web_api.py`
 - 变更史（踩坑细节）：`02-DEV-开发测试/CHANGELOG.md`（搜 P7-2 日志脱敏、B4 指标、B5 方案）
+## 5. 2.0.2.0 落地情况
+
+| 项 | 状态 | 移动端实现 |
+| --- | --- | --- |
+| 运营商后缀 | ✅ 已做 | `core/AccountSuffix` + 配置页「运营商」药丸分段（默认校园用户） |
+| 多方案 | ✅ 已做 | `core/Profiles*` + `data/ProfileStore` + 配置页「配置方案」卡（上限 12、名称 ≤24、凭据不进方案） |
+| 按 Wi-Fi 自动切 | ✅ 已做 | `ProfileStore.maybeAutoSwitch()`，服务每轮先切方案再判守卫 |
+| 网络位置守卫 | ✅ 已做 | `core/NetworkGuard`（SSID + CIDR，fail-open）+ `NetworkMonitor.currentLocalIps()` |
+| 检查间隔可配 | ✅ 已做 | `Prefs.intervalMinutes`（1–1440，默认 30）+ 配置页校验 |
+| 日志落盘 + 轮转 | ✅ 已做 | `data/LogStore`（512 KB × 3）+ `AppLog` 统一入口 |
+| 日志脱敏 | ✅ 已做 | `core/SecretScrubber`，`AppLog` 落盘前统一擦 URL / password |
+| 日志导出 | ✅ 已做 | 日志页「导出」（FileProvider 分享） |
+| 脱敏诊断包 | ✅ 已做 | `LogStore.diagnosticsZip()`：日志 + 脱敏配置 + 设备信息 |
+| 配置导出/导入 | ✅ 已做 | `data/ConfigIO` + 配置页「备份与恢复」卡（SAF，导出不含密码） |
+| 测试连接 | ✅ 已做 | `data/TestConnection`（不保存、不写业务日志）+ 配置页按钮 |
+| 连接质量指标 | ✅ 已做（数字版） | `core/LinkMetrics` + 状态页 KPI / 质量卡；柱状图未做 |
+| 自动更新 | ⚠️ 部分 | 关于页「检查更新」只跳 GitHub Releases，不做应用内自更新 |
+| 运行自检 | ❌ 未做 | 可后续：探测→发现→登录 dry-run 报告 |
+| 托盘 / Web UI / CLI / 多平台 CI | — 不适用 | Android 不移植 |
+
+> 2.0.2.0 的协议注意：只借功能，不借参数 —— 登录仍是 `terminal_type=2` + `,1,` 前缀 + AC 参数。
