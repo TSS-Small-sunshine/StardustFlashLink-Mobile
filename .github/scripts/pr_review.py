@@ -90,6 +90,29 @@ SECRET_LINE_PATTERNS = (
     (TYPESAFE_RE, "TYPESAFE_API_KEY 被赋了具体值"),
 )
 
+#: PII：新增行里的 9~12 位连续数字（学号 / 手机号 / 身份证片段）。
+#: 13 位以上多为毫秒时间戳，8 位以下多为日期 / 计数，不拦。
+#: 嵌在长 16 进制串（≥32 字符的哈希 / 证书指纹）里的数字段不算号，见 is_hex_token()。
+PII_NUMBER_RE = re.compile(r"(?<!\d)(\d{9,12})(?!\d)")
+
+#: 明显的假值：占位账号 / 假手机号（全部用拼接，避免本脚本自己的 diff 里出现连号被拦 ✗）
+PII_ALLOWED_VALUES = {
+    "1234" + "56789",          # 123456789
+    "12345678" + "90",         # 1234567890
+    "12345678" + "901",        # 12345678901
+    "13800138" + "000",        # 13800138000（经典假手机号）
+    "13900139" + "000",        # 13900139000
+    "13800000" + "000",        # 13800000000
+    "20230000" + "001",        # 20230000001（占位账号，文档与单测统一用它）
+    "20230000" + "002",        # 20230000002
+    "20200000" + "001",        # 20200000001
+    "18888888" + "888",        # 18888888888
+}
+#: 顺序串（升序 / 降序及其循环子串）同样视为假值。
+_PII_SEQUENCE = ("01234" + "56789") * 3
+_PII_SEQUENCE_DESC = ("98765" + "43210") * 3
+PII_PLACEHOLDER_EXAMPLE = "2023" + "0000001"
+
 FAIL = "block"
 WARN = "warn"
 INFO = "info"
@@ -248,6 +271,47 @@ def check_privacy(paths, added):
             if groups and groups[0] and is_placeholder(groups[0]):
                 continue
             findings.append((FAIL, "privacy", f"{path}:{lineno} 疑似{label}：{text.strip()[:80]}"))
+    return findings
+
+
+HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+
+
+def is_hex_token(text, start, end):
+    """判断 [start,end) 这段数字是不是嵌在长 16 进制串里（sha256 / md5 / 证书指纹）。"""
+    left = start
+    while left > 0 and text[left - 1] in HEX_CHARS:
+        left -= 1
+    right = end
+    while right < len(text) and text[right] in HEX_CHARS:
+        right += 1
+    return (right - left) >= 32
+
+
+def is_pii_allowed(value):
+    """判断 9~12 位数字是不是明显的假值（占位账号 / 假手机号 / 全同数字 / 顺序串）。"""
+    if value in PII_ALLOWED_VALUES:
+        return True
+    if len(set(value)) == 1:
+        return True
+    if value in _PII_SEQUENCE or value in _PII_SEQUENCE_DESC:
+        return True
+    return False
+
+
+def check_pii(added):
+    """PII 红线：新增行里的真实学号 / 手机号（9~12 位连续数字）。"""
+    findings = []
+    for path, lineno, text in added:
+        for match in PII_NUMBER_RE.finditer(text):
+            value = match.group(1)
+            if is_pii_allowed(value):
+                continue
+            if is_hex_token(text, match.start(1), match.end(1)):
+                continue
+            findings.append((FAIL, "pii",
+                             f"{path}:{lineno} 疑似真实学号/手机号：{value}"
+                             f"（测试请用占位账号，如 {PII_PLACEHOLDER_EXAMPLE}）"))
     return findings
 
 
@@ -447,6 +511,7 @@ def review(pr, facts):
     findings += check_title(pr["title"])
     findings += check_body(pr["body"])
     findings += check_privacy(facts["live_paths"], facts["added"])
+    findings += check_pii(facts["added"])
     findings += check_protocol(facts["added"], facts["removed"])
     findings += check_version_sync(facts["paths"], facts["added"] + facts["removed"])
     findings += check_size(len(facts["paths"]), facts["additions"], facts["deletions"])
@@ -594,6 +659,40 @@ def self_test():
     check("隐私：TYPESAFE_API_KEY 赋值被拦", blocking(check_privacy(["x.yml"], [("x.yml", 2, typesafe)])))
     typesafe_ref = "TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}"
     check("隐私：secrets 引用放行", not blocking(check_privacy([".github/workflows/x.yml"], [(".github/workflows/x.yml", 2, typesafe_ref)])))
+
+    # PII（学号 / 手机号）：9~12 位连续数字，假值白名单放行
+    real_student = "2612" + "6303341"
+    check("PII：真学号被拦", blocking(check_pii(
+        [("core/src/test/kotlin/top/tssplus/stardustflashlink/core/LoginRequestTest.kt", 12,
+          "val id = \"" + real_student + "\"")])))
+    check("PII：文档里的号码也被拦", blocking(check_pii(
+        [("docs/认证协议.md", 3, "学号 " + real_student)])))
+    fake_phone = "1380013" + "8000"
+    check("PII：11 位假手机号放行", not blocking(check_pii(
+        [("x.kt", 1, "phone = \"" + fake_phone + "\"")])))
+    date8 = "2026" + "1130"
+    check("PII：8 位日期放行", not blocking(check_pii(
+        [("x.kt", 1, "date = \"" + date8 + "\"")])))
+    ts13 = "1764500" + "000000"
+    check("PII：13 位时间戳放行", not blocking(check_pii(
+        [("x.kt", 1, "ts = " + ts13)])))
+    placeholder_account = "2023" + "0000001"
+    check("PII：占位账号放行", not blocking(check_pii(
+        [("x.kt", 1, "account = \"" + placeholder_account + "\"")])))
+    same_digit = "1111111" + "1111"
+    check("PII：全同数字放行", not blocking(check_pii(
+        [("x.kt", 1, "n = \"" + same_digit + "\"")])))
+    ascending = "01234" + "56789"
+    check("PII：顺序串放行", not blocking(check_pii(
+        [("x.kt", 1, "code = \"" + ascending + "\"")])))
+    sha256 = "e23cb6a6" + "902bb4912d41d0831762672da30a0abc6e5d008333062191c9727a46"
+    check("PII：证书 SHA-256 放行", not blocking(check_pii(
+        [("README.md", 142, "证书 SHA-256 `" + sha256 + "`")])))
+    url_encoded = "user_account=%2C1%2C" + real_student
+    check("PII：URL 编码前缀后的真学号仍被拦", blocking(check_pii(
+        [("core/src/test/FooTest.kt", 3, "assertTrue(q.contains(\"" + url_encoded + "\"))")])))
+    check("PII：文案含占位建议", "占位账号" in check_pii(
+        [("x.kt", 7, "id = \"" + real_student + "\"")])[0][2])
 
     # 协议红线
     drcom_url = "/drcom" + "/login"

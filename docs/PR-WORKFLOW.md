@@ -57,6 +57,8 @@
 | 签名材料 | `*.keystore`、`*.jks`、`*.p12`、`*.pem` 等；release 签名走 CI Secrets |
 | 密钥 | `TYPESAFE_API_KEY` 被赋具体值、`BEGIN ... PRIVATE KEY` 私钥内容、URL 里带 `password=` / `user_password=` 明文 |
 
+> 测试 / 文档 / 截图里一律用占位账号（如 `20230000001`），**禁止真实学号 / 手机号**；机器人会扫新增行里的 9~12 位连续数字（见 §3.1 `pii`）。
+
 ### 2.2 协议红线（阻断）
 
 | 项 | 规定 |
@@ -84,6 +86,7 @@
 | 标题 | 不符合 Conventional Commits（类型限 feat/fix/chore/docs/ci/build/test/refactor/perf/style/revert + 可选 scope）/ 含 WIP / 超过 100 字符 |
 | 正文 | 少于 80 字符、缺 `## 这是什么` 或 `## 怎么验证` |
 | 隐私 | 提交 `password.txt` / `config.json` / `secrets.json` / `logs/` / `*.keystore` / `*.jks`；新增行出现 `TYPESAFE_API_KEY` 赋值 / `BEGIN ... PRIVATE KEY` / URL 带 `password=` / `user_password=` 明文（模板占位 `<密码>`、`***`、`${{ secrets.X }}` 与明显测试假值 `abc` / `test` / `dummy` 不算） |
+| `pii`（PII） | 新增行出现 **9~12 位连续数字**（真实学号 / 手机号 / 身份证片段），测试与文档里的号码同样拦；假手机号 `13800138000`、占位账号 `20230000001`、全同数字、`0123456789` 顺序串放行；13 位以上时间戳 / 8 位以下日期不拦，哈希 / 证书指纹里的数字段不算 |
 | 协议 | 新增行出现 `/drcom/login`；改动 `app/build.gradle.kts` 的 `applicationId` / `namespace`（包名红线） |
 | 版本同步 | `app/build.gradle.kts` 的 `versionCode` / `versionName` 变了但 `CHANGELOG.md` 没动 |
 | 大小 | 0 改动；>80 文件；>5000 行 |
