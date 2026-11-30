@@ -1,47 +1,20 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
 }
 
-// ---------------------------------------------------------------
-// 签名配置：凭据由环境变量注入（GitHub Actions 从 Secrets 提供）
-// 本地没有这些环境变量时，release 构建将不签名（不会报错）
-// ---------------------------------------------------------------
-val keystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
-val hasSigningConfig = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
-
 android {
-    namespace = "com.drcom.autologin"
+    namespace = "top.tssplus.stardustflashlink"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.drcom.autologin"
+        applicationId = "top.tssplus.stardustflashlink"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.6"
-    }
 
-    buildFeatures {
-        viewBinding = true
-    }
-
-    signingConfigs {
-        if (hasSigningConfig) {
-            create("release") {
-                storeFile = file(keystorePath!!)
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-                storeType = "PKCS12"
-                // 说明：AGP 在 minSdk >= 24 时会忽略 enableV1Signing，
-                // 因此 CI 不依赖这里的签名配置，而是由 workflow 里的 apksigner
-                // 显式以 --v1-signing-enabled true 签名（v1 + v2 + v3）。
-                // 这里的配置只用于「本地带环境变量构建时」的兜底。
-                enableV2Signing = true
-                enableV3Signing = true
-            }
-        }
+        // 版本号规则见 docs/VERSIONING.md：MAJOR.MINOR.PATCH.SERIAL
+        versionCode = 2_000_000
+        versionName = "2.0.0.0"
     }
 
     buildTypes {
@@ -51,10 +24,15 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (hasSigningConfig) {
-                signingConfig = signingConfigs.getByName("release")
-            }
         }
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion = libs.versions.composeCompiler.get()
     }
 
     compileOptions {
@@ -65,12 +43,24 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
-    implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation(project(":core"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+
+    debugImplementation(libs.compose.ui.tooling)
 }

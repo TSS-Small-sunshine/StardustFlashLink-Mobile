@@ -1,10 +1,31 @@
+# Gradle
 .gradle/
 build/
-local.properties
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
 .idea/
 *.iml
+*.ipr
+*.iws
+out/
+
+# 本机路径（不含 SDK 绝对路径）
+local.properties
+
+# Android
 *.apk
-*.keystore
+*.aab
+*.ap_
+*.dex
 captures/
 .externalNativeBuild/
 .cxx/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 旧工程里可能残留的构建产物
+legacy-v1.6/**/build/
+legacy-v1.6/**/.gradle/

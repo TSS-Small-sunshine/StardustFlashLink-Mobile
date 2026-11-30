@@ -1,1 +1,2 @@
-# release 构建暂未开启 minify（isMinifyEnabled = false），此文件仅作占位保留。
+# 认证协议用纯 Kotlin 实现（core 模块），目前不需要额外 keep 规则。
+# 若后续引入反射/序列化，在这里补。
