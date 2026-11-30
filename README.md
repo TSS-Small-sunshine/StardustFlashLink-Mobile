@@ -164,7 +164,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-test-apk.ps1
 | `1.0` | 冻结维护（v1.6 及以前） | PR + 自带 CI |
 
 - 日常：临时分支 → PR 到 `alpha` → `PR Gate`（`:core:test` + `assembleDebug`）+ `PR Bot`（标题 / 正文 / 隐私 / 协议红线 / 版本同步）→ squash 合并
-- 发布：`alpha` 绿 → 打 tag `v{x.y.z.s}` → `release/…` PR 到 `main` → 合并后出 Release（APK + `SHA256SUMS.txt`）
+- 发布：`alpha` 绿 → 打 tag `v{x.y.z.s}`（**自动触发 `Release APK` 工作流出包并建 Release**）→ `release/…` PR 到 `main`
 - 流程细节、机器人规则、应急通道见 [docs/PR-WORKFLOW.md](docs/PR-WORKFLOW.md)；版本规则见 [docs/VERSIONING.md](docs/VERSIONING.md)
 
 ## 文档索引
