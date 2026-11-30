@@ -149,6 +149,7 @@
     <!-- ===== 2.0.2.0 视觉改版（参照 FlClash）：仪表盘 / 关于 tab / 分组列表 ===== -->
     <string name="tab_about">关于</string>
     <string name="status_page_title">仪表盘</string>
+    <string name="status_brand_subtitle">Dr.COM 校园网自动登录</string>
     <string name="status_hero_label">状态</string>
     <string name="status_chip_ssid">SSID · %1$s</string>
     <string name="status_chip_ac">AC · %1$s</string>
@@ -165,6 +166,28 @@
     <string name="about_repo_value">GitHub</string>
     <string name="about_check_update_value">Releases</string>
     <string name="about_dialog_close">关闭</string>
+
+    <!-- ===== 2.0.2.0 深色对齐：关于页品牌区 / 设置分组 / 独立免责声明页 ===== -->
+    <string name="about_tagline">Dr.COM 校园网自动登录客户端 · 原生 Kotlin + Compose</string>
+    <string name="about_platform_chip">Android · Kotlin</string>
+    <string name="about_section_update">更新</string>
+    <string name="about_section_more">更多</string>
+    <string name="about_row_releases">打开 Releases 页面</string>
+    <string name="about_row_version">当前版本</string>
+    <string name="about_row_project">项目</string>
+    <string name="about_row_project_sub">github.com/TSS-Small-sunshine/StardustFlashLink-Mobile</string>
+    <string name="about_row_deps">依赖</string>
+    <string name="about_row_deps_sub">JDK + AndroidX，无第三方业务库</string>
+    <string name="about_row_disclaimer">免责声明</string>
+    <string name="about_disclaimer_intro">本 App 仅用于你本人账号的校园网认证，不提供任何网络接入服务。开始使用前，请先阅读并理解以下内容。</string>
+    <string name="about_disclaimer_sec1_title">软件性质</string>
+    <string name="about_disclaimer_sec1_body">星尘闪连是校园网 Dr.COM 门户的自动登录客户端，只做「发现登录参数 → 提交认证 → 探测在线」这三件事。登录请求仍然发往学校自己的认证服务器，本软件不代理、不转发、不改变你的上网链路。</string>
+    <string name="about_disclaimer_sec2_title">使用说明</string>
+    <string name="about_disclaimer_sec2_body">请只使用你本人合法持有的账号；账号与密码加密保存在本机，不会上传到任何第三方服务器；本软件不提供任何绕过计费、限速或访问控制的开关；使用时应遵守学校的网络使用规定。</string>
+    <string name="about_disclaimer_sec3_title">用户责任</string>
+    <string name="about_disclaimer_sec3_body">账号与密码的保管、使用该账号产生的一切行为及后果，由你自行承担；因违反学校网络规定导致的断网、纪律处分等，与本软件作者无关。</string>
+    <string name="about_disclaimer_sec4_title">免责条款</string>
+    <string name="about_disclaimer_sec4_body">本软件按「现状」提供，作者不对可用性、兼容性或认证结果做任何担保；因学校门户升级、网络故障、设备差异导致的登录失败，作者不承担责任。若你不接受上述条款，请停止使用并卸载本软件。</string>
 
     <!-- 通知（KeepAliveService） -->
     <string name="notif_channel_name">在线保持</string>

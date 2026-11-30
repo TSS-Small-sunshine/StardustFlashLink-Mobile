@@ -94,6 +94,27 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_ACTIVE_PROFILE, "").orEmpty()
         set(value) = sp.edit().putString(KEY_ACTIVE_PROFILE, value.trim()).apply()
 
+    /** 主题：system / light / dark（对标 FlClash「主题」设置）。 */
+    var themeMode: String
+        get() = normalizeChoice(sp.getString(KEY_THEME_MODE, ""), THEME_MODES, THEME_SYSTEM)
+        set(value) = sp.edit()
+            .putString(KEY_THEME_MODE, normalizeChoice(value, THEME_MODES, THEME_SYSTEM))
+            .apply()
+
+    /** 底栏样式：floating（悬浮胶囊）/ fixed（贴底通栏）。 */
+    var navStyle: String
+        get() = normalizeChoice(sp.getString(KEY_NAV_STYLE, ""), NAV_STYLES, NAV_FLOATING)
+        set(value) = sp.edit()
+            .putString(KEY_NAV_STYLE, normalizeChoice(value, NAV_STYLES, NAV_FLOATING))
+            .apply()
+
+    /** 页面切换/卡片动画：fade（淡入）/ slide（滑动）。 */
+    var cardAnimation: String
+        get() = normalizeChoice(sp.getString(KEY_CARD_ANIMATION, ""), ANIMATIONS, ANIMATION_FADE)
+        set(value) = sp.edit()
+            .putString(KEY_CARD_ANIMATION, normalizeChoice(value, ANIMATIONS, ANIMATION_FADE))
+            .apply()
+
     /** 账号与密码都非空才算配置完成；密码解不开时这里是 false。 */
     val isConfigured: Boolean
         get() = account.isNotEmpty() && password.isNotEmpty()
@@ -141,6 +162,12 @@ class Prefs(context: Context) {
             .filter { it.isNotEmpty() }
             .distinct()
 
+    /** 枚举型设置统一归一：不认识的旧值/坏值回落到默认值，不让 UI 拿到空串。 */
+    private fun normalizeChoice(raw: String?, allowed: List<String>, fallback: String): String {
+        val value = raw?.trim().orEmpty()
+        return if (value in allowed) value else fallback
+    }
+
     /**
      * 把旧明文密码搬进 SecurePrefs，然后立刻删掉明文条目。
      * 只在旧键还在时才动作，搬完即止，多进程/多次启动重复执行也不会把密码弄丢：
@@ -167,6 +194,22 @@ class Prefs(context: Context) {
         const val MIN_INTERVAL_MINUTES = 1
         const val MAX_INTERVAL_MINUTES = 1440
 
+        /** 主题三态，对应 FlClash 的「跟随系统 / 浅色 / 深色」。 */
+        const val THEME_SYSTEM = "system"
+        const val THEME_LIGHT = "light"
+        const val THEME_DARK = "dark"
+        val THEME_MODES = listOf(THEME_SYSTEM, THEME_LIGHT, THEME_DARK)
+
+        /** 底栏两种样式，对应 FlClash「底栏：悬浮 / 固定」。 */
+        const val NAV_FLOATING = "floating"
+        const val NAV_FIXED = "fixed"
+        val NAV_STYLES = listOf(NAV_FLOATING, NAV_FIXED)
+
+        /** 卡片/页面切换动画，对应 FlClash「选项卡动画：淡入 / 滑动」。 */
+        const val ANIMATION_FADE = "fade"
+        const val ANIMATION_SLIDE = "slide"
+        val ANIMATIONS = listOf(ANIMATION_FADE, ANIMATION_SLIDE)
+
         private const val CONFIG_NAME = "config"
         private const val KEY_GATEWAY = "gateway"
         private const val KEY_ACCOUNT = "account"
@@ -182,6 +225,9 @@ class Prefs(context: Context) {
         private const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
         private const val KEY_PROFILES_AUTO_SWITCH = "profiles_auto_switch"
         private const val KEY_ACTIVE_PROFILE = "active_profile"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_NAV_STYLE = "nav_style"
+        private const val KEY_CARD_ANIMATION = "card_animation"
 
         /** 列表落库/落盘的分隔符，读取时逗号与中文逗号都认。 */
         private const val SEPARATOR = ","
