@@ -2,6 +2,7 @@ package top.tssplus.stardustflashlink.core.net
 
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLConnection
 
 /**
  * 唯一的生产实现：JDK 的 HttpURLConnection，不引 OkHttp。
@@ -12,11 +13,21 @@ import java.net.URL
  *  3. 302 的输入流经常读不出来（连接已被网关提前关掉），body 读取失败绝不能
  *     把整个请求判失败——发现参数靠的是 302 的 Location，body 只是兜底。
  */
-class JdkHttpTransport : HttpTransport {
+class JdkHttpTransport(
+    /**
+     * 可选：自定义连接的打开方式。Android 侧传 `Network.openConnection(url)`，把请求绑到当前 Wi-Fi。
+     *
+     * 为什么需要它（真机 bug）：手机同时开着移动数据时，默认网络可能是蜂窝，
+     * 校园网关在 Wi-Fi 侧根本不可达，参数发现还可能拿到错误的重定向。
+     * null = `URL.openConnection()`（纯 JVM / 单测保持原行为）。
+     */
+    private val openConnection: ((URL) -> URLConnection)? = null,
+) : HttpTransport {
 
     override fun execute(request: HttpRequest): HttpResponse {
         val conn: HttpURLConnection = try {
-            URL(request.url).openConnection() as HttpURLConnection
+            val url = URL(request.url)
+            (openConnection?.invoke(url) ?: url.openConnection()) as HttpURLConnection
         } catch (e: Exception) {
             throw TransportException("无法创建连接：" + e.message, e)
         }

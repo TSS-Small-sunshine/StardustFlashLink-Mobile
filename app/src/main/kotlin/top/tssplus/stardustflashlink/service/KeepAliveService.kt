@@ -144,6 +144,21 @@ class KeepAliveService : Service() {
                     continue
                 }
 
+                // 没有 Wi-Fi 就别发请求：开着移动数据时这些请求会走蜂窝，网关不可达还白烧流量。
+                if (!client.hasWifi()) {
+                    AppLog.warn("跳过检查（未连接 Wi-Fi，避免走移动数据）")
+                    updateSnapshot {
+                        it.copy(
+                            phase = LinkPhase.IDLE,
+                            detail = "未连接 Wi-Fi，已暂停",
+                            gateway = prefs.gateway,
+                            ssid = "",
+                        )
+                    }
+                    waitFor(intervalSeconds())
+                    continue
+                }
+
                 val gateway = prefs.gateway.ifBlank { Prefs.DEFAULT_GATEWAY }
                 val ssid = monitor.currentSsid()
                 val localIps = monitor.currentLocalIps()

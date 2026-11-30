@@ -47,6 +47,8 @@
 - 2.0.2.0 收尾：品牌 logo 回到应用图标与界面、外观设置（主题/底栏/切换动画）、
   状态页每秒整屏重组修复（倒计时独立 Composable）、tab 切换与底栏颜色动画、
   `scripts/build-test-apk.ps1`（release 优化 + debug 签名的自测包）
+- 2.0.2.0 收尾第二轮：设置拆索引页 + 9 个子页；运营商后缀跟随配置方案；
+  认证请求绑定 Wi-Fi + 无 Wi-Fi 暂停 + Wi-Fi 专属回调 + SSID/IP 只取 Wi-Fi（修「开流量读不到 SSID」）
 - PR 流程（对标 Windows 线）：PR 模板 / PR Gate / PR Bot / 分支保护 / `docs/PR-WORKFLOW.md`
 
 ## 下一步

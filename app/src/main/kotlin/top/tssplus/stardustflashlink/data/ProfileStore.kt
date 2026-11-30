@@ -1,6 +1,7 @@
 package top.tssplus.stardustflashlink.data
 
 import android.content.Context
+import top.tssplus.stardustflashlink.core.AccountSuffix
 import top.tssplus.stardustflashlink.core.ProfileBook
 import top.tssplus.stardustflashlink.core.ProfileValues
 import top.tssplus.stardustflashlink.core.ProfilesCodec
@@ -103,9 +104,15 @@ internal object ProfileRules {
         val errors = mutableListOf<String>()
         validateGateway(values.gateway)?.let { errors += it }
         validateInterval(values.intervalMinutes)?.let { errors += it }
+        validateSuffix(values.suffix)?.let { errors += it }
         errors += validateGuard(values.guardSsids, values.guardSubnets)
         return errors
     }
+
+    /** 运营商后缀只能取白名单（空串=不选）；它会被拼进 user_account，不能放任意字符串过去。 */
+    fun validateSuffix(raw: String): String? =
+        if (raw in AccountSuffix.ALLOWED) null
+        else "运营商后缀不合法（只能是空、@yd、@dx、@lt）"
 
     fun validateGateway(raw: String): String? {
         val gateway = raw.trim()

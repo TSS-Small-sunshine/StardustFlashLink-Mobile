@@ -6,13 +6,39 @@ package top.tssplus.stardustflashlink.core
  * 为什么不含账号密码：凭据在哪儿都一样，PC 版（profiles.py）明确把密码排除在方案之外 ——
  * 方案只是给「教室 / 宿舍 / 家里」一键切换网络相关设置，让密码跟着方案扩散纯属扩大泄露面。
  */
-data class ProfileValues(
+data class ProfileValues private constructor(
     val gateway: String = "",
+    val suffix: String = "",
     val intervalMinutes: Int = 30,
     val guardEnabled: Boolean = false,
     val guardSsids: List<String> = emptyList(),
     val guardSubnets: List<String> = emptyList(),
-)
+) {
+    companion object {
+        /**
+         * 唯一对外构造入口（主构造私有只是为了在构造时把 [suffix] 归一）。
+         *
+         * 为什么不用 init 里改：data class 要求主构造参数都是 val/var，而 val 在 init 里改不了。
+         * 后缀属于「位置相关字段」（宿舍走运营商、校园内直连），脏值绝不能进方案，
+         * 否则切换方案时会被拼进 user_account（见 docs/认证协议.md 的账号规则）。
+         */
+        operator fun invoke(
+            gateway: String = "",
+            suffix: String = "",
+            intervalMinutes: Int = 30,
+            guardEnabled: Boolean = false,
+            guardSsids: List<String> = emptyList(),
+            guardSubnets: List<String> = emptyList(),
+        ): ProfileValues = ProfileValues(
+            gateway = gateway,
+            suffix = AccountSuffix.normalize(suffix),
+            intervalMinutes = intervalMinutes,
+            guardEnabled = guardEnabled,
+            guardSsids = guardSsids,
+            guardSubnets = guardSubnets,
+        )
+    }
+}
 
 /**
  * 一个命名方案。

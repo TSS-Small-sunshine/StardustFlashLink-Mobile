@@ -1,6 +1,7 @@
 package top.tssplus.stardustflashlink.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProfilesCodecTest {
@@ -69,6 +70,44 @@ class ProfilesCodecTest {
     fun 间隔字段非法则跳过该行() {
         val line = listOf("n", "172.16.80.3", "abc", "1", "", "", "").joinToString("\t")
         assertEquals(0, ProfilesCodec.decode(line).size)
+    }
+
+    @Test
+    fun 运营商后缀随方案往返() {
+        val dorm = profile.copy(values = values.copy(suffix = "@yd"))
+        val book = ProfileBook(listOf(dorm))
+        val decoded = ProfilesCodec.decode(ProfilesCodec.encode(book))
+        assertEquals(book.entries, decoded.entries)
+        assertEquals("@yd", decoded.entries[0].values.suffix)
+    }
+
+    @Test
+    fun 旧格式少一列时后缀当空串() {
+        // 2.0.2.0 之前是 7 列（无 suffix）：名字、网关、间隔、守卫开关、守卫 SSID、守卫网段、匹配 SSID
+        val oldLine = listOf("旧方案", "172.16.80.3", "15", "1", "Campus", "10.12.0.0%2F16", "Dorm")
+            .joinToString("\t")
+        val decoded = ProfilesCodec.decode(oldLine)
+        assertEquals(1, decoded.size)
+
+        val profile = decoded.entries[0]
+        assertEquals("旧方案", profile.name)
+        assertEquals("172.16.80.3", profile.values.gateway)
+        assertEquals("", profile.values.suffix)
+        assertEquals(15, profile.values.intervalMinutes)
+        assertTrue(profile.values.guardEnabled)
+        assertEquals(listOf("Campus"), profile.values.guardSsids)
+        assertEquals(listOf("10.12.0.0/16"), profile.values.guardSubnets)
+        assertEquals(listOf("Dorm"), profile.matchSsids)
+    }
+
+    @Test
+    fun 非法后缀降级为空串() {
+        // 新格式 8 列，第 3 列写非法后缀：解码保留方案，但后缀归一为空
+        val badSuffix = listOf("新方案", "172.16.80.3", "@xx", "15", "1", "", "", "").joinToString("\t")
+        val decoded = ProfilesCodec.decode(badSuffix)
+        assertEquals(1, decoded.size)
+        assertEquals("", decoded.entries[0].values.suffix)
+        assertEquals(15, decoded.entries[0].values.intervalMinutes)
     }
 }
 

@@ -126,6 +126,8 @@ class Prefs(context: Context) {
         guardEnabled = guardEnabled,
         guardSsids = ssidList(),
         guardSubnets = subnetList(),
+        // 运营商也随位置变：宿舍走运营商、校园内直连，所以后缀属于「位置快照」而不是身份。
+        suffix = suffix,
     )
 
     /**
@@ -139,6 +141,8 @@ class Prefs(context: Context) {
         guardEnabled = values.guardEnabled
         guardSsids = values.guardSsids.joinToString(SEPARATOR)
         guardSubnets = values.guardSubnets.joinToString(SEPARATOR)
+        // setter 里会再过一次 AccountSuffix.normalize，方案里存了脏值也不会拼进 user_account。
+        this.suffix = values.suffix
         activeProfile = name
     }
 

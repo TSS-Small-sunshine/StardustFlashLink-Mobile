@@ -144,12 +144,20 @@ class ConfigIO(context: Context) {
             val name = stringOr(item, "name", "")
             val matchSsids = ProfileRules.sanitize(listOr(item, "matchSsids", emptyList()))
             val valuesObject = item.optJSONObject("values") ?: JSONObject()
+            // 方案里的运营商后缀缺省当「不选」（空串）；非空但归一后为空 = 写了非法值，整份拒绝。
+            val suffixRaw = stringOr(valuesObject, "suffix", "").trim()
+            val suffix = AccountSuffix.normalize(suffixRaw)
+            if (suffixRaw.isNotEmpty() && suffix.isEmpty()) {
+                val label = name.ifBlank { "第 " + (index + 1) }
+                errors += "方案「" + label + "」的运营商后缀不合法（只能是空、@yd、@dx、@lt）"
+            }
             val values = ProfileValues(
                 gateway = stringOr(valuesObject, "gateway", fallbackGateway).trim(),
                 intervalMinutes = intOr(valuesObject, "intervalMinutes", fallbackInterval),
                 guardEnabled = boolOr(valuesObject, "guardEnabled", fallbackGuardEnabled),
                 guardSsids = ProfileRules.sanitize(listOr(valuesObject, "guardSsids", emptyList())),
                 guardSubnets = ProfileRules.sanitize(listOr(valuesObject, "guardSubnets", emptyList())),
+                suffix = suffix,
             )
             errors += ProfileRules.validate(values)
             errors += ProfileRules.validateMatch(matchSsids)
@@ -175,6 +183,7 @@ class ConfigIO(context: Context) {
             values.put("guardEnabled", profile.values.guardEnabled)
             values.put("guardSsids", toArray(profile.values.guardSsids))
             values.put("guardSubnets", toArray(profile.values.guardSubnets))
+            values.put("suffix", profile.values.suffix)
             item.put("values", values)
             array.put(item)
         }
