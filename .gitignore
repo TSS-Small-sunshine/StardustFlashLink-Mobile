@@ -26,6 +26,10 @@ captures/
 .DS_Store
 Thumbs.db
 
+# PR Bot 本地跑过留下的缓存
+__pycache__/
+*.pyc
+
 # 旧工程里可能残留的构建产物
 legacy-v1.6/**/build/
 legacy-v1.6/**/.gradle/

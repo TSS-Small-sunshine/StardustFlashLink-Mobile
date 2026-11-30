@@ -41,7 +41,7 @@ class DrcomClientTest {
 
     private fun loginWith(body: String): LoginOutcome {
         val client = DrcomClient(FakeTransport { HttpResponse(200, null, body) })
-        return client.login("172.16.80.3", params, "26126303341", "pwd")
+        return client.login("172.16.80.3", params, "20230000001", "pwd")
     }
 
     // ---------- 登录结果分类 ----------
@@ -99,7 +99,7 @@ class DrcomClientTest {
     @Test
     fun 网络异常转成Failed且不抛出() {
         val fake = FakeTransport { throw TransportException("connect timed out") }
-        val outcome = DrcomClient(fake).login("172.16.80.3", params, "26126303341", "pwd")
+        val outcome = DrcomClient(fake).login("172.16.80.3", params, "20230000001", "pwd")
         assertEquals(LoginOutcome.Failed("网络异常：connect timed out"), outcome)
     }
 
@@ -108,13 +108,13 @@ class DrcomClientTest {
     @Test
     fun 登录URL走801的REST接口且参数逐字正确() {
         val fake = FakeTransport { HttpResponse(200, null, "dr1003({\"result\":1});") }
-        DrcomClient(fake).login("172.16.80.3", params, "26126303341", "a#b")
+        DrcomClient(fake).login("172.16.80.3", params, "20230000001", "a#b")
         val url = fake.requests.single().url
 
         assertTrue(url.startsWith("http://172.16.80.3:801/eportal/portal/login?"))
         assertTrue(url.contains(":801/eportal/portal/login"))
         // 账号必须带 ,1, 前缀，且被 percent-encode。
-        assertTrue(url.contains("user_account=%2C1%2C26126303341"))
+        assertTrue(url.contains("user_account=%2C1%2C20230000001"))
         // terminal_type=2：不带就会被算成 PC 终端，撞「PC终端在线数已上限」。
         assertTrue(url.contains("terminal_type=2"))
         // 密码里的 # 必须编码，否则 URL 在 # 处截断，后面参数（含 terminal_type）全丢。
@@ -126,7 +126,7 @@ class DrcomClientTest {
     @Test
     fun 登录请求跟随重定向且超时12秒() {
         val fake = FakeTransport { HttpResponse(200, null, "ok") }
-        DrcomClient(fake).login("172.16.80.3", params, "26126303341", "pwd")
+        DrcomClient(fake).login("172.16.80.3", params, "20230000001", "pwd")
         val request = fake.requests.single()
         assertTrue(request.followRedirects)
         assertEquals(12_000, request.timeoutMs)
@@ -250,17 +250,17 @@ class DrcomClientTest {
     @Test
     fun 运营商后缀进账号且被编码() {
         val fake = FakeTransport { HttpResponse(200, null, "ok") }
-        DrcomClient(fake).login("172.16.80.3", params, "26126303341", "pwd", suffix = "@yd")
+        DrcomClient(fake).login("172.16.80.3", params, "20230000001", "pwd", suffix = "@yd")
         val url = fake.requests.single().url
-        assertTrue(url.contains("user_account=%2C1%2C26126303341%40yd"))
+        assertTrue(url.contains("user_account=%2C1%2C20230000001%40yd"))
     }
 
     @Test
     fun 非法后缀按空串处理() {
         val fake = FakeTransport { HttpResponse(200, null, "ok") }
-        DrcomClient(fake).login("172.16.80.3", params, "26126303341", "pwd", suffix = "@xx")
+        DrcomClient(fake).login("172.16.80.3", params, "20230000001", "pwd", suffix = "@xx")
         val url = fake.requests.single().url
-        assertTrue(url.contains("user_account=%2C1%2C26126303341&"))
+        assertTrue(url.contains("user_account=%2C1%2C20230000001&"))
         assertFalse(url.contains("%40"))
     }
 }
