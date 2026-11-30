@@ -1,0 +1,50 @@
+name: PR Checks
+
+# PR Gate：给 PR 装一道「自动检查闸门」（合入前必须过）。
+# 机器人审核（标题 / 正文 / 隐私 / 协议 / 版本同步…）见 pr-bot.yml 与 docs/PR-WORKFLOW.md。
+#
+# 与 android.yml 的分工（这是重点）：
+#   - android.yml：push 到 main / alpha 时构建，产 debug APK artifact（既有流水线）。
+#   - 本工作流：只在 PR 上跑检查，**绝不发布任何东西** —— permissions 只要 contents: read，
+#     没有任何 release / upload / tag 动作。它是分支保护的必需检查上下文「PR Gate」。
+#
+# 检查项就是本仓库最重要的一条构建命令：协议层单测 + compile app，
+# 能挡住「协议参数被改坏」与「界面代码编不过」这两类最常见的事故。
+#
+# 它拦不住的：真机行为（HyperOS 保活 / 换网 / 通知）、签名与原生化配置 —— 那类仍靠真机验证。
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 同一条 PR 的新提交会取消上一轮检查，省 runner
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: PR Gate
+    # 这个 job 名就是分支保护的必需检查上下文（"PR Gate"）——
+    # 改名要同步改 .github/branch-protection-main.json / .github/ruleset-alpha.json ✗
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17（与本机 / gradle 配置对齐）
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle（只做缓存，不发布任何东西）
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: 协议层单测 + 编译 Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:test :app:assembleDebug --console=plain
