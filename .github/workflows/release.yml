@@ -1,0 +1,133 @@
+name: Release APK
+
+# 打 tag（v*）就出包并建 GitHub Release —— 对标 Windows 线的 build-installer.yml。
+#
+# 与另外两条工作流的分工：
+#   - pr-checks.yml（PR Gate）：PR 上只做检查，绝不发布；
+#   - android.yml：push 到 main / alpha 时产 debug artifact；
+#   - 本工作流：只在 tag 上跑，构建 release APK → 签名 → 建 Release（APK + SHA256SUMS）。
+#
+# 签名密钥（仓库 Secrets，缺省则用 debug 密钥并把该 release 标记为 prerelease）：
+#   SFL_KEYSTORE_BASE64    产品 p12 的 base64（`[Convert]::ToBase64String([IO.File]::ReadAllBytes('drcom-release.p12'))`）
+#   SFL_KEYSTORE_PASSWORD  密钥库口令
+#   SFL_KEY_ALIAS          别名
+#   SFL_KEY_PASSWORD       密钥口令
+#
+# 手工补发：Actions → Release APK → Run workflow，填已有 tag。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "已存在的 tag（例如 v2.0.2.0）"
+        required: true
+
+permissions:
+  contents: write          # 需要创建 release / 上传 asset
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: 协议层单测
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:test --console=plain
+
+      - name: 构建 release APK
+        run: ./gradlew :app:assembleRelease --console=plain
+
+      - name: 签名（产品密钥；未配置则 debug 签名 + prerelease）
+        env:
+          KEYSTORE_B64: ${{ secrets.SFL_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SFL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SFL_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SFL_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          mkdir -p out
+          APK="out/StardustFlashLink-Mobile-${TAG}.apk"
+          echo "APK_PATH=${APK}" >> "$GITHUB_ENV"
+          echo "SIGN_MODE=product" >> "$GITHUB_ENV"
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/release.p12
+            KS=/tmp/release.p12
+          else
+            echo "::warning::未配置 SFL_KEYSTORE_BASE64，本次用 debug 密钥签名并把 release 标记为 prerelease"
+            echo "SIGN_MODE=debug" >> "$GITHUB_ENV"
+            KS=/tmp/debug.p12
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            KEYSTORE_PASSWORD=android
+            KEY_ALIAS=androiddebugkey
+            KEY_PASSWORD=android
+            export KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          fi
+          "$BT/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk /tmp/aligned.apk
+          "$BT/apksigner" sign --ks "$KS" \
+            --ks-pass "env:KEYSTORE_PASSWORD" --key-pass "env:KEY_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" --out "$APK" /tmp/aligned.apk
+          "$BT/apksigner" verify --print-certs "$APK" > /tmp/certs.txt
+          head -2 /tmp/certs.txt
+
+      - name: 生成 SHA256SUMS 与 Release 正文
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          SIZE="$(stat -c%s "$APK_PATH")"
+          SHA="$(sha256sum "$APK_PATH" | cut -d' ' -f1)"
+          echo "$SHA  $(basename "$APK_PATH")" > "out/SHA256SUMS-${TAG}.txt"
+          python3 .github/scripts/release_notes.py \
+            --changelog CHANGELOG.md --version "$VERSION" \
+            --apk-name "$(basename "$APK_PATH")" --apk-size "$SIZE" --sha256 "$SHA" \
+            --commit "$(git rev-parse --short=7 HEAD)" --date "$(date -u +%Y-%m-%d)" \
+            --summaries .github/release-summaries.json \
+            --out NOTES.md --summary-out SUMMARY.txt
+
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="${TAG} — $(cat SUMMARY.txt)"
+          if [ "$SIGN_MODE" = "debug" ]; then PRE="--prerelease"; else PRE=""; fi
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "release 已存在，改为覆盖上传资产并更新说明"
+            gh release upload "$TAG" "$APK_PATH" "out/SHA256SUMS-${TAG}.txt" --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes-file NOTES.md $PRE
+          else
+            gh release create "$TAG" --title "$TITLE" --notes-file NOTES.md --verify-tag $PRE \
+              "$APK_PATH" "out/SHA256SUMS-${TAG}.txt"
+          fi
+
+      - name: 上传构建产物（release 失败也能拿到 APK）
+        uses: actions/upload-artifact@v4
+        with:
+          name: StardustFlashLink-Mobile-${{ env.TAG }}
+          path: out/
+          if-no-files-found: warn

@@ -242,10 +242,29 @@ gh pr merge --squash --delete-branch
 - tag 指向 `alpha` 上的发布提交；`main` 上多出的一条 squash 提交只用于追溯历史，**发布产物以 tag 为准**。
 - 发布前的版本号同步：`app/build.gradle.kts` 的 `versionCode` / `versionName`、`CHANGELOG.md` 新段落、`README.md` 版本行（`docs/VERSIONING.md` §4）。
 
-### 6.3 发布流水线的现状（别踩坑）
+### 6.3 发布流水线（tag 触发，已加入）
 
-- 既有的 `.github/workflows/android.yml`：在 push `main` / `alpha` 与 PR 上跑同一套构建，**只产出 debug APK artifact**，不发 Release。
-- `tag v*` 触发的「正式 APK + Release」流水线**尚未加入**：发版前需要另开 `ci/` PR 补一条 tag 触发的 workflow（编译 release、上传 APK、`gh release create`）。本 PR 不动 `android.yml`。
+三条工作流分工：
+
+| 工作流 | 触发 | 干什么 | 权限 |
+| --- | --- | --- | --- |
+| `pr-checks.yml`（PR Gate） | PR | `:core:test` + `assembleDebug`，**绝不发布** | contents: read |
+| `android.yml` | push `main` / `alpha`、PR | 编译 debug APK 作为 artifact | read |
+| `release.yml` | **push tag `v*`**（或手动填 tag） | 单测 → 构建 release APK → 签名 → 建 Release（APK + `SHA256SUMS`） | contents: write |
+
+签名密钥放在仓库 **Secrets**（缺省时流水线用 debug 密钥并把该 release 标成 prerelease，避免误发）：
+
+| Secret | 内容 |
+| --- | --- |
+| `SFL_KEYSTORE_BASE64` | 产品 p12 的 base64：`[Convert]::ToBase64String([IO.File]::ReadAllBytes('drcom-release.p12'))` |
+| `SFL_KEYSTORE_PASSWORD` | 密钥库口令 |
+| `SFL_KEY_ALIAS` | 密钥别名 |
+| `SFL_KEY_PASSWORD` | 密钥口令 |
+
+- Release 正文由 `.github/scripts/release_notes.py` 从 `CHANGELOG.md` 生成（本版变更 + 安装包信息表 + 校验），
+  并读取 `.github/release-summaries.json` 里该版本的一句话标题；
+- tag 已能覆盖：已存在 release 时改为 `upload --clobber` + `edit`（可重跑补发）；
+- 手工补发：Actions → **Release APK** → Run workflow → 填已有 tag；
 - `android.yml` 的 PR 触发与 `PR Gate` 有重复构建（历史遗留）；后续可以把它收敛为只在 push 上跑，PR 交给 `PR Gate`。
 - `1.0` 线用它自带的 `.github/workflows/build-apk.yml`（老工程：无 wrapper、包名 `com.drcom.autologin`），与本流程无关。
 
