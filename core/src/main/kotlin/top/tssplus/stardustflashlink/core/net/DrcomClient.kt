@@ -1,5 +1,6 @@
 package top.tssplus.stardustflashlink.core.net
 
+import top.tssplus.stardustflashlink.core.AccountSuffix
 import top.tssplus.stardustflashlink.core.LoginOutcome
 import top.tssplus.stardustflashlink.core.LoginRequest
 import top.tssplus.stardustflashlink.core.PortalParams
@@ -56,6 +57,7 @@ class DrcomClient(private val transport: HttpTransport = JdkHttpTransport()) {
         account: String,
         password: String,
         terminalType: Int = LoginRequest.TERMINAL_MOBILE,
+        suffix: String = "",
     ): LoginOutcome {
         val url = LoginRequest.build(
             host = gateway,
@@ -63,6 +65,8 @@ class DrcomClient(private val transport: HttpTransport = JdkHttpTransport()) {
             account = account,
             password = password,
             terminalType = terminalType,
+            // 后缀来自配置文件，可能被手改成任意串；只认白名单，非法值按空串（等价旧行为）。
+            suffix = AccountSuffix.normalize(suffix),
         )
         return try {
             val response = transport.execute(

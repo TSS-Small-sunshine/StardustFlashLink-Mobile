@@ -146,4 +146,10 @@ class LinkPolicyTest {
         assertEquals(0, policy.attempts)
         assertEquals(LinkDecision.Wait(5), policy.onDiscoverFailed())
     }
+
+    @Test
+    fun 巡检间隔可配置且默认五分钟() {
+        assertEquals(300, LinkPolicy().probeIntervalSeconds)
+        assertEquals(60, LinkPolicy(probeIntervalSeconds = 60).probeIntervalSeconds)
+    }
 }

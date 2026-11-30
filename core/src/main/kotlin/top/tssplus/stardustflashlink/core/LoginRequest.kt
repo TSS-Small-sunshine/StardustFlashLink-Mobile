@@ -8,7 +8,7 @@ import java.net.URLEncoder
  * 2026-11-30 真机验证通过的组合（浏览器原生请求，与 App 共存有效）：
  *   GET :801/eportal/portal/login
  *     login_method=1
- *     user_account=,1,<账号>        <- 必须带 ,1, 前缀
+ *     user_account=,1,<账号><后缀>  <- 必须带 ,1, 前缀；后缀 @yd/@dx/@lt 由用户选，空串=不变
  *     user_password=<percent-encoded>
  *     wlan_user_ip / wlan_user_ipv6 / wlan_user_mac / wlan_ac_ip / wlan_ac_name
  *     jsVersion=4.2.1
@@ -36,8 +36,9 @@ object LoginRequest {
         callback: String = "dr7001",
         v: Int = 1001,
         port: Int = DEFAULT_PORT,
+        suffix: String = "",
     ): String = "http://" + host + ":" + port + PATH + "?" +
-        query(params, account, password, terminalType, callback, v)
+        query(params, account, password, terminalType, callback, v, suffix)
 
     /** 只拼 query，方便单测逐字断言。 */
     fun query(
@@ -47,11 +48,13 @@ object LoginRequest {
         terminalType: Int = TERMINAL_MOBILE,
         callback: String = "dr7001",
         v: Int = 1001,
+        suffix: String = "",
     ): String {
         val pairs = listOf(
             "callback" to callback,
             "login_method" to "1",
-            "user_account" to accountWithPrefix(account),
+            // 运营商后缀（@yd / @dx / @lt）直接跟在账号后面；空串 = 行为与 2.0.1.0 完全一致。
+            "user_account" to accountWithPrefix(account + suffix),
             "user_password" to password,
             "wlan_user_ip" to params.userIp,
             "wlan_user_ipv6" to "",

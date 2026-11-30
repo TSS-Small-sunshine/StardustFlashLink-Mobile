@@ -55,4 +55,23 @@ class LoginRequestTest {
         val q = LoginRequest.query(params, "26126303341", "pwd")
         assertTrue(q.contains("user_account=%2C1%2C26126303341"))
     }
+
+    @Test
+    fun 运营商后缀拼在账号后且被编码() {
+        val q = LoginRequest.query(params, "26126303341", "pwd", suffix = "@yd")
+        assertTrue(q.contains("user_account=%2C1%2C26126303341%40yd"))
+    }
+
+    @Test
+    fun build也支持运营商后缀() {
+        val url = LoginRequest.build("172.16.80.3", params, "26126303341", "pwd", suffix = "@dx")
+        assertTrue(url.contains("user_account=%2C1%2C26126303341%40dx"))
+    }
+
+    @Test
+    fun 默认无后缀时账号行为不变() {
+        val q = LoginRequest.query(params, "26126303341", "pwd")
+        assertTrue(q.contains("user_account=%2C1%2C26126303341&"))
+        assertFalse(q.contains("%40"))
+    }
 }

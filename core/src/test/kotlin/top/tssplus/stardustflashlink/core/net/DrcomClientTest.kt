@@ -244,4 +244,23 @@ class DrcomClientTest {
             DrcomClient(fake).probe("172.16.80.3"),
         )
     }
+
+    // ---------- 运营商后缀（2.0.2.0） ----------
+
+    @Test
+    fun 运营商后缀进账号且被编码() {
+        val fake = FakeTransport { HttpResponse(200, null, "ok") }
+        DrcomClient(fake).login("172.16.80.3", params, "26126303341", "pwd", suffix = "@yd")
+        val url = fake.requests.single().url
+        assertTrue(url.contains("user_account=%2C1%2C26126303341%40yd"))
+    }
+
+    @Test
+    fun 非法后缀按空串处理() {
+        val fake = FakeTransport { HttpResponse(200, null, "ok") }
+        DrcomClient(fake).login("172.16.80.3", params, "26126303341", "pwd", suffix = "@xx")
+        val url = fake.requests.single().url
+        assertTrue(url.contains("user_account=%2C1%2C26126303341&"))
+        assertFalse(url.contains("%40"))
+    }
 }

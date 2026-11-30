@@ -30,7 +30,11 @@ sealed interface LinkDecision {
  *  - 密码 / 校验 / 账号 → 停止重试，提示用户
  *  - PC终端在线数已上限 → 实现 bug，不要傻重试
  */
-class LinkPolicy(private val backoff: Backoff = Backoff()) {
+class LinkPolicy(
+    private val backoff: Backoff = Backoff(),
+    /** 在线期间的巡检间隔（秒）。2.0.2.0 起可配（配置页按分钟填），默认仍是 5 分钟。 */
+    val probeIntervalSeconds: Int = PROBE_INTERVAL_SECONDS,
+) {
 
     /** 已经连续失败过的次数。 */
     val attempts: Int
@@ -74,7 +78,10 @@ class LinkPolicy(private val backoff: Backoff = Backoff()) {
     }
 
     companion object {
-        /** 在线期间的巡检间隔（秒）。5 分钟对校园网够用，也不至于白耗电。 */
+        /**
+         * 默认巡检间隔（秒）。5 分钟对校园网够用，也不至于白耗电。
+         * 保留常量：老的调用方仍按它排程，同时作为 [probeIntervalSeconds] 的默认值来源。
+         */
         const val PROBE_INTERVAL_SECONDS = 300
     }
 }
