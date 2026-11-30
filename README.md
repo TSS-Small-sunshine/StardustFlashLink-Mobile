@@ -11,9 +11,10 @@ Android 版校园网（Dr.COM / ePortal）自动登录客户端。原生 Kotlin 
 | --- | --- |
 | 认证协议 | ✅ 2026-11-30 真机验证通过（见 [docs/认证协议.md](docs/认证协议.md)） |
 | 协议层 `:core` | ✅ 纯 Kotlin + 单测（参数解析 / URL 拼装 / JSONP 解析 / 退避） |
-| Compose UI | 🚧 单页 MVP（状态卡片 + 账号配置 + 日志） |
-| 前台服务 / 保活 | 🚧 通知骨架，状态机待接 |
-| HyperOS 适配 | 🚧 清单已列（见 [docs/保活-HyperOS.md](docs/保活-HyperOS.md)） |
+| Compose UI | ✅ 三屏（状态 / 配置 / 日志）+ HyperOS 保活引导页 |
+| 前台服务 / 保活 | ✅ 状态机已接（探测 → 发现 → 登录 → 退避），换网立即重试 |
+| 密码存储 | ✅ Android Keystore AES-256-GCM 加密（明文自动迁移） |
+| HyperOS 适配 | ✅ 引导页 + 清单（见 [docs/保活-HyperOS.md](docs/保活-HyperOS.md)） |
 
 ## 目录
 
@@ -25,6 +26,16 @@ StardustFlashLink-Mobile/
 ├── legacy-v1.6/         旧实现归档（v1.6，含其 docs 与 CI，仅供查阅，不参与构建）
 └── gradle/              版本目录 + wrapper
 ```
+
+## 分支
+
+| 分支 | 定位 | 说明 |
+| --- | --- | --- |
+| `main` | 稳定线 | 只在发布点从 `alpha` 快进，始终指向已发布的 commit |
+| `alpha` | 开发线 | 日常提交；CI 与 `main` 跑同一套检查 |
+| `1.0` | 冻结维护（暂停功能开发） | v1.6 及以前的老实现（`legacy-v1.6/` 同源），仅安全 / 打包修复 |
+
+发布流程：`alpha` 绿 → 打 tag `v{x.y.z.s}` → `main` 快进到该提交。
 
 ## 打开与构建
 
@@ -43,7 +54,7 @@ StardustFlashLink-Mobile/
 ## 版本
 
 版本号规则沿用 Windows 线的四段式，但代号独立：**北斗七星系列**。
-当前：`2.0.0.0` — **天枢 Dubhe**。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
+当前：`2.0.1.0` — **天枢 Dubhe**。详见 [docs/VERSIONING.md](docs/VERSIONING.md)。
 
 ## 免责声明
 
