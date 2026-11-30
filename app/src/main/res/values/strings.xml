@@ -2,20 +2,90 @@
 <resources>
     <string name="app_name">星尘闪连</string>
     <string name="app_name_full">星尘闪连 StardustFlashLink</string>
+    <string name="status_version">StardustFlashLink · v%1$s</string>
 
+    <!-- 底部导航 -->
     <string name="tab_home">状态</string>
     <string name="tab_config">配置</string>
     <string name="tab_log">日志</string>
 
-    <string name="action_login">立即登录</string>
-    <string name="action_probe">检查状态</string>
-    <string name="action_save">保存配置</string>
+    <!-- 通用 -->
+    <string name="value_none">—</string>
+    <string name="action_back">返回</string>
+    <string name="action_show">显示</string>
+    <string name="action_hide">隐藏</string>
 
+    <!-- 状态页 -->
+    <string name="status_label_phase">当前状态</string>
+    <string name="phase_idle">未启动</string>
+    <string name="phase_discovering">正在发现登录参数</string>
+    <string name="phase_logging_in">正在登录…</string>
+    <string name="phase_online">在线</string>
+    <string name="phase_retrying">离线，等待重试</string>
+    <string name="phase_error">需要处理</string>
+    <string name="status_attempts">连续失败 %1$d 次</string>
+    <string name="label_connection_info">连接信息</string>
+    <string name="label_user_ip">本机 IP</string>
+    <string name="label_ac_name">AC 名称</string>
+    <string name="label_ssid">SSID</string>
+    <string name="label_last_check">上次检查</string>
+    <string name="label_online_since">在线起始</string>
+    <string name="hint_not_configured">还没填账号密码，去配置页填好才能登录</string>
+    <string name="hint_service_not_running">常驻服务未运行，锁屏或换网后不会自动重连</string>
+    <string name="action_login">立即登录</string>
+    <string name="action_go_config">去配置</string>
+    <string name="action_start_keepalive">开启常驻</string>
+    <string name="action_stop_keepalive">停止常驻</string>
+    <string name="action_probe">检查状态</string>
+    <string name="toast_retry_sent">已请求立即登录</string>
+
+    <!-- HyperOS 保活入口卡 -->
+    <string name="guide_card_title">HyperOS 保活</string>
+    <string name="guide_card_summary">自启动、省电策略、通知、电池优化</string>
+    <string name="guide_pending_count">%1$d 项待处理</string>
+    <string name="guide_all_done">都处理好了</string>
+
+    <!-- 配置页 -->
     <string name="label_account">账号</string>
     <string name="label_password">密码</string>
     <string name="label_gateway">网关</string>
     <string name="label_terminal_type">终端类型</string>
+    <string name="terminal_mobile">手机（type=2）</string>
+    <string name="terminal_pc">电脑（type=1）</string>
+    <string name="label_keep_alive">常驻保持在线</string>
+    <string name="label_auto_start">开机自启</string>
+    <string name="action_save">保存配置</string>
+    <string name="toast_saved">配置已保存</string>
+    <string name="config_note_password">密码会加密存储在本机。</string>
+    <string name="config_note_rest">本 App 只走 :801 REST 登录，不会踢掉你电脑上的登录。</string>
 
+    <!-- 日志页 -->
+    <string name="action_clear">清空</string>
+    <string name="log_empty">还没有日志</string>
+
+    <!-- HyperOS 保活引导页 -->
+    <string name="guide_title">HyperOS 保活引导</string>
+    <string name="guide_intro">HyperOS 上「自启动」和「省电策略：无限制」是两个不同设置，都要开；夜间 deep-idle 仍可能被冻结，App 已做容错（醒来先探测再重登）。</string>
+    <string name="guide_autostart_title">允许自启动</string>
+    <string name="guide_autostart_desc">被清理或重启后，系统仍能拉起常驻服务。</string>
+    <string name="guide_power_title">省电策略：无限制</string>
+    <string name="guide_power_desc">限制省电会让系统在熄屏后冻结后台，心跳就断了。</string>
+    <string name="guide_notification_title">通知权限</string>
+    <string name="guide_notification_desc">前台服务要显示常驻通知，13+ 没有通知权限会被静默降级。</string>
+    <string name="guide_battery_title">电池优化豁免</string>
+    <string name="guide_battery_desc">豁免后系统不会因为「省电」杀掉常驻服务。</string>
+    <string name="guide_state_uncheckable">无法检测，需手动确认</string>
+    <string name="guide_state_granted">已允许</string>
+    <string name="guide_state_not_granted">未允许</string>
+    <string name="guide_state_exempted">已豁免</string>
+    <string name="guide_state_not_exempted">未豁免</string>
+    <string name="action_open_settings">去设置</string>
+    <string name="action_grant_notification">去开启</string>
+    <string name="action_exempt_battery">去豁免</string>
+    <string name="toast_settings_missing">没找到对应设置页，请手动打开系统设置</string>
+    <string name="toast_notification_denied">没给通知权限，常驻通知可能不显示</string>
+
+    <!-- 通知（KeepAliveService） -->
     <string name="notif_channel_name">在线保持</string>
     <string name="notif_title">星尘闪连正在保持在线</string>
     <string name="notif_text">点击查看状态</string>
