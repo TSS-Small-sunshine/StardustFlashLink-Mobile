@@ -1,6 +1,8 @@
 package top.tssplus.stardustflashlink.ui
 
+import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,20 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -30,7 +25,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,9 +45,9 @@ import top.tssplus.stardustflashlink.runtime.LinkRuntime
 import top.tssplus.stardustflashlink.service.KeepAliveService
 
 /**
- * 配置方案卡片：2.0.2.0 起方案不再占独立 tab，而是配置页的第一张分组卡（对标 PC 配置页首段）。
+ * 配置方案卡片内容（卡片外壳与分组标题由配置页的 SettingsGroup 提供）。
  *
- * 独立成 composable 是为了「页」和「卡」两种容器复用同一套逻辑（[ProfilesScreen] 仍保留签名）。
+ * 2.0.2.0 起方案不再占独立 tab，而是配置页第一张分组卡；[ProfilesScreen] 只保留旧签名。
  */
 @Composable
 internal fun ProfilesCard(
@@ -65,10 +59,11 @@ internal fun ProfilesCard(
     val prefs = remember { Prefs(context) }
     val store = remember { ProfileStore(context) }
 
-    // 方案册是持久化快照，改完统一 re-load，界面以 store 为准。
-    var book by remember { mutableStateOf(store.load()) }
-    var activeName by remember { mutableStateOf(prefs.activeProfile) }
-    var autoSwitch by remember { mutableStateOf(prefs.profilesAutoSwitch) }
+    // 方案册是持久化快照：只在首次进入 / refreshTick 变化时 load 一次（读 SharedPreferences + 解码），
+    // 不在每次重组时重算。卡片内部改完后仍会显式重读一次（见 upsert/delete 回调）。
+    var book by remember(refreshTick) { mutableStateOf(store.load()) }
+    var activeName by remember(refreshTick) { mutableStateOf(prefs.activeProfile) }
+    var autoSwitch by remember(refreshTick) { mutableStateOf(prefs.profilesAutoSwitch) }
 
     var showNewDialog by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
@@ -78,124 +73,121 @@ internal fun ProfilesCard(
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var deleteName by rememberSaveable { mutableStateOf("") }
 
-    // 配置导入会整本替换方案册，但本卡片的状态是自己 remember 的：靠外部 tick 重读一次。
-    LaunchedEffect(refreshTick) {
-        book = store.load()
-        activeName = prefs.activeProfile
-        autoSwitch = prefs.profilesAutoSwitch
+    // 摘要与按钮文案是纯字符串：按方案册/资源缓存，避免每次重组都重新拼串、重新查资源。
+    val summaries = remember(book.entries, context) {
+        val map = HashMap<String, String>(book.entries.size)
+        for (profile in book.entries) map[profile.name] = profileSummary(context, profile)
+        map
+    }
+    val labels = remember(context) {
+        ProfileLabels(
+            active = context.getString(R.string.profile_badge_active),
+            auto = context.getString(R.string.profile_badge_auto),
+            apply = context.getString(R.string.profile_action_apply),
+            delete = context.getString(R.string.profile_action_delete),
+        )
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.List,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SettingRow(
+            title = stringResource(R.string.profile_auto_switch),
+            subtitle = stringResource(R.string.profile_auto_switch_hint),
+            trailing = {
+                Switch(
+                    checked = autoSwitch,
+                    onCheckedChange = { checked ->
+                        autoSwitch = checked
+                        prefs.profilesAutoSwitch = checked
+                    },
                 )
-                Text(
-                    text = stringResource(R.string.profile_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                if (book.entries.isNotEmpty()) {
-                    Pill(stringResource(R.string.profile_count, book.entries.size), PillTone.Info)
-                }
-            }
-            Text(
-                text = stringResource(R.string.profile_intro),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            },
+        )
+        ThinDivider()
 
-            ProfilesSwitchRow(
-                title = stringResource(R.string.profile_auto_switch),
-                checked = autoSwitch,
-                onCheckedChange = { checked ->
-                    autoSwitch = checked
-                    prefs.profilesAutoSwitch = checked
-                },
-            )
-            if (autoSwitch) {
-                Text(
-                    text = stringResource(R.string.profile_auto_switch_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
+        // 列表增删时让高度平滑过渡，避免方案多时整页跳一下。
+        Column(modifier = Modifier.animateContentSize()) {
             if (book.entries.isEmpty()) {
-                Text(stringResource(R.string.profile_empty), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = stringResource(R.string.profile_empty_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (onGoConfig != null) {
-                    OutlinedButton(onClick = onGoConfig, shape = CircleShape) {
-                        Text(stringResource(R.string.profile_action_go_config))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(stringResource(R.string.profile_empty), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = stringResource(R.string.profile_empty_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (onGoConfig != null) {
+                        OutlinedButton(onClick = onGoConfig, shape = CircleShape) {
+                            Text(stringResource(R.string.profile_action_go_config))
+                        }
                     }
                 }
             } else {
-                for (profile in book.entries) {
-                    ProfileItem(
-                        profile = profile,
-                        active = profile.name == activeName,
-                        onApply = {
-                            if (store.activate(profile.name)) {
-                                activeName = prefs.activeProfile
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.profile_toast_applied, profile.name),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                                // 应用方案等价于改了当前配置：通知外层同步表单 / 状态页。
-                                onApplied()
-                                // 服务在跑就让它立刻用新方案重试一轮，不用等下一个周期。
-                                if (LinkRuntime.running.value) {
-                                    runCatching { KeepAliveService.retryNow(context) }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    for (profile in book.entries) {
+                        ProfileItem(
+                            profile = profile,
+                            summary = summaries[profile.name].orEmpty(),
+                            labels = labels,
+                            active = profile.name == activeName,
+                            onApply = {
+                                if (store.activate(profile.name)) {
+                                    activeName = prefs.activeProfile
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.profile_toast_applied, profile.name),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    // 应用方案等价于改了当前配置：通知外层同步表单 / 状态页。
+                                    onApplied()
+                                    // 服务在跑就让它立刻用新方案重试一轮，不用等下一个周期。
+                                    if (LinkRuntime.running.value) {
+                                        runCatching { KeepAliveService.retryNow(context) }
+                                    }
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        R.string.profile_toast_apply_failed,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                                 }
-                            } else {
-                                Toast.makeText(context, R.string.profile_toast_apply_failed, Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        onDelete = {
-                            deleteName = profile.name
-                            showDeleteDialog = true
-                        },
-                    )
+                            },
+                            onDelete = {
+                                deleteName = profile.name
+                                showDeleteDialog = true
+                            },
+                        )
+                    }
                 }
             }
-
-            Button(
-                onClick = {
-                    newName = ""
-                    newSsids = ""
-                    newErrors = emptyList()
-                    showNewDialog = true
-                },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp),
-            ) { Text(stringResource(R.string.profile_action_new)) }
         }
+
+        ThinDivider()
+        Button(
+            onClick = {
+                newName = ""
+                newSsids = ""
+                newErrors = emptyList()
+                showNewDialog = true
+            },
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+                .height(44.dp),
+        ) { Text(stringResource(R.string.profile_action_new)) }
     }
 
     if (showNewDialog) {
@@ -300,7 +292,7 @@ internal fun ProfilesCard(
 
 /**
  * 独立方案页：新信息架构里方案已并入配置页，这个入口只为兼容旧调用点保留；
- * 保留同一张卡片，避免两处样式漂移。
+ * 与配置页共用同一套分组/卡片/设置行组件，避免两处样式漂移。
  */
 @Composable
 fun ProfilesScreen(
@@ -312,39 +304,28 @@ fun ProfilesScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        PageTitle(stringResource(R.string.profile_title))
-        ProfilesCard(onApplied = {}, onGoConfig = onGoConfig)
+        SettingsGroup(
+            title = stringResource(R.string.profile_title),
+            footnote = stringResource(R.string.profile_intro),
+        ) {
+            ProfilesCard(onApplied = {}, onGoConfig = onGoConfig)
+        }
     }
 }
 
-/** 方案条目：灰底小卡里放名称/徽标/摘要/两个行内操作。 */
+/** 方案条目：灰底小卡里放名称/徽标/摘要/两个行内操作。摘要与按钮文案由外层缓存传入。 */
 @Composable
 private fun ProfileItem(
     profile: Profile,
+    summary: String,
+    labels: ProfileLabels,
     active: Boolean,
     onApply: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val values = profile.values
-    // 摘要先在 composable 上下文里解析成字符串，避免在非 composable lambda 里取资源。
-    val gatewayText = stringResource(
-        R.string.profile_summary_gateway,
-        values.gateway.ifBlank { Prefs.DEFAULT_GATEWAY },
-    )
-    val intervalText = stringResource(R.string.profile_summary_interval, values.intervalMinutes)
-    val guardText = stringResource(
-        if (values.guardEnabled) R.string.profile_summary_guard_on else R.string.profile_summary_guard_off,
-    )
-    val ssidsText = if (profile.matchSsids.isEmpty()) {
-        stringResource(R.string.profile_summary_no_ssid)
-    } else {
-        stringResource(R.string.profile_summary_ssids, profile.matchSsids.size)
-    }
-    val summary = listOf(gatewayText, intervalText, guardText, ssidsText).joinToString(" · ")
-
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -366,8 +347,8 @@ private fun ProfileItem(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (active) Pill(stringResource(R.string.profile_badge_active), PillTone.Success)
-                if (profile.matchSsids.isNotEmpty()) Pill(stringResource(R.string.profile_badge_auto), PillTone.Info)
+                if (active) Pill(labels.active, PillTone.Success)
+                if (profile.matchSsids.isNotEmpty()) Pill(labels.auto, PillTone.Info)
             }
             Text(
                 text = summary,
@@ -375,35 +356,42 @@ private fun ProfileItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(stringResource(R.string.profile_action_apply), PillTone.Info, onApply)
-                PillButton(stringResource(R.string.profile_action_delete), PillTone.Danger, onDelete)
+                PillButton(labels.apply, PillTone.Info, onApply)
+                PillButton(labels.delete, PillTone.Danger, onDelete)
             }
         }
     }
 }
 
-
-/** 设置行：56dp 行高，标题左、开关右。 */
-@Composable
-private fun ProfilesSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+/**
+ * 方案摘要。抽成普通函数（非 composable），这样外层能在 remember(entries) 里一次算好，
+ * 不用每次重组都重新拼串。
+ */
+private fun profileSummary(context: Context, profile: Profile): String {
+    val values = profile.values
+    val gateway = context.getString(
+        R.string.profile_summary_gateway,
+        values.gateway.ifBlank { Prefs.DEFAULT_GATEWAY },
+    )
+    val interval = context.getString(R.string.profile_summary_interval, values.intervalMinutes)
+    val guard = context.getString(
+        if (values.guardEnabled) R.string.profile_summary_guard_on else R.string.profile_summary_guard_off,
+    )
+    val ssids = if (profile.matchSsids.isEmpty()) {
+        context.getString(R.string.profile_summary_no_ssid)
+    } else {
+        context.getString(R.string.profile_summary_ssids, profile.matchSsids.size)
     }
+    return listOf(gateway, interval, guard, ssids).joinToString(" · ")
 }
+
+/** 方案卡片里固定出现的徽标 / 按钮文案，取一次给所有条目复用。 */
+private data class ProfileLabels(
+    val active: String,
+    val auto: String,
+    val apply: String,
+    val delete: String,
+)
 
 /** Wi-Fi 白名单输入：逗号（含中文逗号）分隔，空项丢弃。 */
 private fun parseSsidList(raw: String): List<String> =

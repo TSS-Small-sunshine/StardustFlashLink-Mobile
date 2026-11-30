@@ -1,6 +1,8 @@
 package top.tssplus.stardustflashlink.ui
 
+import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,6 +112,8 @@ fun StatusScreen(
     val none = stringResource(R.string.value_none)
     val schemeNone = stringResource(R.string.status_value_none)
     val errorNone = stringResource(R.string.status_value_error_none)
+    // 版本号只读一次包信息，放 remember 里，别让每次重组都碰 PackageManager。
+    val versionName = remember { appVersionName(context) }
 
     val config = remember(configVersion) {
         val guard = prefs.guardConfig()
@@ -141,15 +146,7 @@ fun StatusScreen(
         metricsLoaded = true
     }
 
-    // 倒计时每秒刷一次；离开页面协程随组合一起取消，不会后台空转。
-    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowMillis = System.currentTimeMillis()
-            delay(1000L)
-        }
-    }
-
+    // 倒计时自带的每秒 tick 收在 NextCheckCountdown 内部，父页面不再持有时钟状态。
     fun formatOrNone(millis: Long): String =
         if (millis <= 0L) none
         else Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(timeFormat)
@@ -157,20 +154,6 @@ fun StatusScreen(
     fun formatShort(millis: Long): String =
         if (millis <= 0L) none
         else Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(shortTimeFormat)
-
-    val nextCheckAt = when {
-        snapshot.nextRetryAtMillis > nowMillis -> snapshot.nextRetryAtMillis
-        running && snapshot.lastCheckAtMillis > 0L -> {
-            snapshot.lastCheckAtMillis + config.intervalMinutes * 60_000L
-        }
-
-        else -> 0L
-    }
-    val nextCheckText = if (nextCheckAt > nowMillis) {
-        formatCountdown(nextCheckAt - nowMillis)
-    } else {
-        none
-    }
 
     val summary = metrics
     val uptimePct = summary?.uptimePct
@@ -198,7 +181,7 @@ fun StatusScreen(
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        PageTitle(stringResource(R.string.status_page_title))
+        BrandHeader(versionName = versionName)
 
         HeroCard(
             phase = snapshot.phase,
@@ -240,7 +223,11 @@ fun StatusScreen(
             recoverText = recoverText,
             lastCheckText = formatShort(snapshot.lastCheckAtMillis),
             lastErrorText = lastErrorLine.ifBlank { errorNone },
-            nextCheckText = nextCheckText,
+            retryAtMillis = snapshot.nextRetryAtMillis,
+            lastCheckAtMillis = snapshot.lastCheckAtMillis,
+            running = running,
+            intervalMinutes = config.intervalMinutes,
+            none = none,
         )
 
         MetricsCard(metrics = summary, loaded = metricsLoaded)
@@ -264,6 +251,38 @@ fun StatusScreen(
     }
 }
 
+/** 品牌头：logo + 应用名 + 副标题 + 版本号药丸（对标 PC Web UI 左上角）。 */
+@Composable
+private fun BrandHeader(versionName: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BrandLogo(size = 40.dp, corner = 12.dp)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.status_brand_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (versionName.isNotEmpty()) {
+            Pill(text = stringResource(R.string.about_version_value, versionName), tone = PillTone.Neutral)
+        }
+    }
+}
+
 /** hero 卡：状态药丸 + 本机 IP + SSID/AC 药丸 + 右侧大圆「立即登录」。 */
 @Composable
 private fun HeroCard(
@@ -276,7 +295,13 @@ private fun HeroCard(
     configured: Boolean,
     onLogin: () -> Unit,
 ) {
-    Card(shape = MaterialTheme.shapes.large) {
+    // animateContentSize：SSID/AC 出现或消失时卡片高度平滑过渡，不会「跳一格」。
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(),
+        shape = MaterialTheme.shapes.large,
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -296,7 +321,7 @@ private fun HeroCard(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Pill(text = phaseLabel(phase), tone = phaseTone(phase))
+                    AnimatedPill(text = phaseLabel(phase), tone = phaseTone(phase))
                 }
                 Text(
                     text = userIp,
@@ -354,7 +379,11 @@ private fun KpiGrid(
     recoverText: String,
     lastCheckText: String,
     lastErrorText: String,
-    nextCheckText: String,
+    retryAtMillis: Long,
+    lastCheckAtMillis: Long,
+    running: Boolean,
+    intervalMinutes: Int,
+    none: String,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -398,12 +427,18 @@ private fun KpiGrid(
             compact = true,
             maxLines = 2,
         )
-        KpiCard(
+        KpiCardSlot(
             modifier = Modifier.weight(1f),
             label = stringResource(R.string.status_kpi_next_check),
-            value = nextCheckText,
-            compact = true,
-        )
+        ) {
+            NextCheckCountdown(
+                retryAtMillis = retryAtMillis,
+                lastCheckAtMillis = lastCheckAtMillis,
+                running = running,
+                intervalMinutes = intervalMinutes,
+                none = none,
+            )
+        }
     }
 }
 
@@ -436,6 +471,61 @@ private fun KpiCard(
             )
         }
     }
+}
+
+/** 和 KpiCard 同款外观，但 value 位置放组件（倒计时需要自己持有每秒状态）。 */
+@Composable
+private fun KpiCardSlot(
+    modifier: Modifier,
+    label: String,
+    content: @Composable () -> Unit,
+) {
+    Card(modifier = modifier, shape = MaterialTheme.shapes.large) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            content()
+        }
+    }
+}
+
+/**
+ * 下次检查倒计时。
+ *
+ * nowMillis 放在这个小组件内部：每秒只重组这一行文本，
+ * 不会把整页十几张卡一起标脏 —— 这是状态页顺滑的关键。
+ */
+@Composable
+private fun NextCheckCountdown(
+    retryAtMillis: Long,
+    lastCheckAtMillis: Long,
+    running: Boolean,
+    intervalMinutes: Int,
+    none: String,
+) {
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+    val targetMillis = when {
+        retryAtMillis > nowMillis -> retryAtMillis
+        running && lastCheckAtMillis > 0L -> lastCheckAtMillis + intervalMinutes * 60_000L
+        else -> 0L
+    }
+    Text(
+        text = if (targetMillis > nowMillis) formatCountdown(targetMillis - nowMillis) else none,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** 连接质量卡：数字 + 一行说明（柱状图暂不做，先把能解释清楚的信息给足）。 */
@@ -791,6 +881,11 @@ private fun latestErrorLine(lines: List<String>): String {
     }
     return ""
 }
+
+private fun appVersionName(context: Context): String =
+    runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull().orEmpty()
 
 /** mm:ss 倒计时；纯数字，不需要走 strings。 */
 private fun formatCountdown(remainingMillis: Long): String {

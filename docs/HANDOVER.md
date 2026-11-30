@@ -19,13 +19,15 @@
 
 ## 分支策略
 
-| 分支 | 定位 | 说明 |
+| 分支 | 定位 | 合入方式 |
 | --- | --- | --- |
-| `main` | 稳定线 | 只在发布点从 `alpha` 快进，始终指向已发布的 commit |
-| `alpha` | 开发线 | 日常提交；CI 与 `main` 同一套检查 |
-| `1.0` | 冻结维护 | v1.6 及以前的老实现（`legacy-v1.6/` 同源），仅安全/打包修复，不再加功能 |
+| `main` | 稳定线（发布 tag 落这里） | **只能 PR**：必需检查 `PR Gate` + `PR Bot`，squash 合并 |
+| `alpha` | 开发线 | **只能 PR**：同上 |
+| `1.0` | 冻结维护 | v1.6 及以前的老实现（`legacy-v1.6/` 同源），仅安全/打包修复；PR + 自带 CI |
 
-发布流程：`alpha` 绿 → 打 tag `v{x.y.z.s}` → `main` 快进到该提交。
+日常：临时分支 → `gh pr create --base alpha` → `gh pr checks --watch` → `gh pr merge --squash --delete-branch`。
+发布：`alpha` 绿 → 打 tag `v{x.y.z.s}` → `release/…` PR 到 `main`。
+完整流程与机器人规则见 `docs/PR-WORKFLOW.md`；分支保护配置在 `.github/`（`branch-protection-main.json` / `ruleset-alpha.json`）。
 
 ## 硬约束（不要推翻）
 
@@ -42,6 +44,10 @@
 - 原交接清单 1–7：push/分支、NetworkCallback、KeepAliveService 状态机、三屏 UI、HyperOS 引导页、Keystore 密码、假传输层单测
 - 2.0.2.0（对标 PC）：运营商后缀、配置方案（按 Wi-Fi 自动切）、网络位置守卫、检查间隔可配、
   日志落盘/导出/诊断包、连接质量指标、配置导出导入、测试连接、关于页、FlClash 风格 UI 重做
+- 2.0.2.0 收尾：品牌 logo 回到应用图标与界面、外观设置（主题/底栏/切换动画）、
+  状态页每秒整屏重组修复（倒计时独立 Composable）、tab 切换与底栏颜色动画、
+  `scripts/build-test-apk.ps1`（release 优化 + debug 签名的自测包）
+- PR 流程（对标 Windows 线）：PR 模板 / PR Gate / PR Bot / 分支保护 / `docs/PR-WORKFLOW.md`
 
 ## 下一步
 

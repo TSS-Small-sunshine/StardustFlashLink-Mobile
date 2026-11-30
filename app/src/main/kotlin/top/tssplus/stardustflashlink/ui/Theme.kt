@@ -107,11 +107,22 @@ private val AppShapes = Shapes(
     extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
 )
 
+/**
+ * 主题入口。
+ *
+ * [themeMode] 是 Prefs.themeMode 的三态（system / light / dark），
+ * 与 FlClash 的「主题」设置同义；由 AppScaffold 读取并包住整个界面。
+ */
 @Composable
 fun StardustTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: String = "system",
     content: @Composable () -> Unit,
 ) {
+    val darkTheme = when (themeMode) {
+        "light" -> false
+        "dark" -> true
+        else -> isSystemInDarkTheme()
+    }
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = AppTypography,
