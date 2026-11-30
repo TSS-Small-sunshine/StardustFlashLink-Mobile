@@ -85,6 +85,87 @@
     <string name="toast_settings_missing">没找到对应设置页，请手动打开系统设置</string>
     <string name="toast_notification_denied">没给通知权限，常驻通知可能不显示</string>
 
+    <!-- ===== 2.0.2.0 新增：四 tab / 状态页配置摘要 / 连接质量 / 关于页 / 文件日志 ===== -->
+    <string name="tab_profiles">方案</string>
+
+    <!-- 状态页 · 当前配置摘要 -->
+    <string name="status_card_config">当前配置</string>
+    <string name="status_label_scheme">当前方案</string>
+    <string name="status_label_suffix">运营商</string>
+    <string name="status_label_interval">检查间隔</string>
+    <string name="status_label_guard">网络位置守卫</string>
+    <string name="status_value_none">未选择</string>
+    <string name="status_value_interval">%1$d 分钟</string>
+    <string name="status_suffix_none">校园用户（无后缀）</string>
+    <string name="status_guard_on">开 · 白名单 %1$d 条</string>
+    <string name="status_guard_off">关</string>
+    <string name="status_open_profiles">配置方案</string>
+
+    <!-- 状态页 · 连接质量（近 7 天，从文件日志推导） -->
+    <string name="metrics_title">连接质量（近 7 天）</string>
+    <string name="metrics_uptime">在线率</string>
+    <string name="metrics_relogin">掉线重登</string>
+    <string name="metrics_recover">平均恢复</string>
+    <string name="metrics_checks">检查次数</string>
+    <string name="metrics_skip">跳过次数</string>
+    <string name="metrics_not_enough">数据还不够</string>
+    <string name="metrics_loading">正在统计…</string>
+    <string name="metrics_uptime_value">%1$.1f%%</string>
+    <string name="metrics_count_value">%1$d 次</string>
+    <string name="metrics_recover_value">%1$.1f 秒</string>
+
+    <!-- 状态页 · 关于入口 -->
+    <string name="about_entry_summary">版本、开源仓库与免责声明</string>
+    <string name="about_version_value">v%1$s</string>
+
+    <!-- 关于页 -->
+    <string name="about_title">关于</string>
+    <string name="about_version">版本</string>
+    <string name="about_package">包名</string>
+    <string name="about_repo">开源仓库</string>
+    <string name="about_repo_hint">点击用浏览器打开源码与 Issue 页面</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="about_update_hint">Android 版不做自动更新：这里只打开 GitHub Releases，由你自行下载安装。</string>
+    <string name="about_disclaimer_title">免责声明</string>
+    <string name="about_disclaimer">本软件只用于你自己的账号做正常的校园网认证，请遵守学校的网络使用规定；它不绕过任何计费、认证或访问控制策略，也不会上传或保存你的密码。</string>
+    <string name="about_thanks_title">致谢</string>
+    <string name="about_thanks">协议细节来自早期 v1.6 版本的真机验证，以及 PC 版功能对照的长期积累。</string>
+    <string name="about_deps_title">依赖说明</string>
+    <string name="about_deps">只用 JDK 与 AndroidX 基础组件（Compose / core-ktx / lifecycle），没有第三方网络库、统计 SDK 或广告。</string>
+    <string name="about_open_failed">没有可用的浏览器，打不开链接</string>
+
+    <!-- 日志页（文件日志） -->
+    <string name="log_action_refresh">刷新</string>
+    <string name="log_action_export">导出</string>
+    <string name="log_action_diagnostics">诊断包</string>
+    <string name="log_share_chooser">分享文件</string>
+    <string name="log_export_failed">导出失败：%1$s</string>
+    <string name="log_cleared">日志已清空</string>
+    <string name="log_clear_title">清空日志？</string>
+    <string name="log_clear_message">会删除本机保存的全部日志；已经导出或分享出去的文件不受影响。</string>
+    <string name="log_clear_confirm">清空</string>
+    <string name="log_cancel">取消</string>
+
+    <!-- ===== 2.0.2.0 视觉改版（参照 FlClash）：仪表盘 / 关于 tab / 分组列表 ===== -->
+    <string name="tab_about">关于</string>
+    <string name="status_page_title">仪表盘</string>
+    <string name="status_hero_label">状态</string>
+    <string name="status_chip_ssid">SSID · %1$s</string>
+    <string name="status_chip_ac">AC · %1$s</string>
+    <string name="status_hero_meta">网关 %1$s · 上次检查 %2$s</string>
+    <string name="status_service_title">常驻服务</string>
+    <string name="status_service_running">运行中，锁屏或换网会自动重连</string>
+    <string name="status_service_stopped">未运行，后台不会自动重连</string>
+    <string name="status_kpi_last_error">上次错误</string>
+    <string name="status_kpi_next_check">下次检查</string>
+    <string name="status_value_error_none">无</string>
+    <string name="status_metrics_summary_line">近 7 天共 %1$d 次检查，跳过 %2$d 次，失败 %3$d 次</string>
+
+    <!-- 关于页（分组列表） -->
+    <string name="about_repo_value">GitHub</string>
+    <string name="about_check_update_value">Releases</string>
+    <string name="about_dialog_close">关闭</string>
+
     <!-- 通知（KeepAliveService） -->
     <string name="notif_channel_name">在线保持</string>
     <string name="notif_title">星尘闪连正在保持在线</string>
