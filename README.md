@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-2.0.2.0%20%E5%A4%A9%E6%9E%A2%20Dubhe-blue?style=flat-square" alt="version"/>
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-2.0.3.0%20%E5%A4%A9%E6%9E%A2%20Dubhe-blue?style=flat-square" alt="version"/>
   <img src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Android%208.0%2B%20(API%2026)-green?style=flat-square" alt="android"/>
   <img src="https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="kotlin"/>
   <img src="https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="compose"/>
@@ -130,6 +130,24 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-test-apk.ps1
 | 密码 | 必须 percent-encode | 密码里的 `#` 不编码会把后面参数全部截断（表现为 ldap auth error） |
 | AC 参数 | `wlan_user_mac` / `wlan_ac_ip` / `wlan_ac_name` 从 302 取 | 填占位会「AC认证失败」 |
 | 运营商后缀 | `""` / `@yd` / `@dx` / `@lt` | 部分校区按宽带运营商区分认证域；**可随配置方案切换**（宿舍带、校园内不带） |
+
+## 排障：日志在哪看
+
+出问题（连不上 / 掉线 / 崩溃）时按这个顺序取证，不需要 root：
+
+1. **App 内日志页**：底部「日志」tab —— 可按级别（信息 / 警告 / 错误）、来源（NET / SERVICE / UI / CRASH）筛选，
+   支持关键字搜索与「自动跟随」；长按单行可复制。
+2. **logcat**（手机连电脑）：
+   ```bash
+   adb logcat -s StardustFlashLink    # 所有业务日志（已脱敏）
+   adb logcat -b crash                # 系统侧崩溃记录
+   ```
+3. **崩溃**：未捕获异常会写 `files/crash/crash-<时间戳>.txt`（堆栈脱敏），下次启动时日志页顶部会出现「上次运行崩溃过」横幅。
+4. **导出 / 诊断包**：日志页「导出」拿纯文本；「诊断包」是 zip（日志 + 账号打码的配置 + 设备信息），
+   发 issue 时用它比截图准。
+
+每条日志都带来源与时间，请求类日志会写明「实际走的网络（Wi-Fi 名 + 本机 IP）/ 耗时 / 结果」，
+账号打码、密码永不进日志。
 
 ## 测试环境与验证记录
 

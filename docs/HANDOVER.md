@@ -50,6 +50,10 @@
 - 2.0.2.0 收尾第二轮：设置拆索引页 + 9 个子页；运营商后缀跟随配置方案；
   认证请求绑定 Wi-Fi + 无 Wi-Fi 暂停 + Wi-Fi 专属回调 + SSID/IP 只取 Wi-Fi（修「开流量读不到 SSID」）
 - PR 流程（对标 Windows 线）：PR 模板 / PR Gate / PR Bot / 分支保护 / `docs/PR-WORKFLOW.md`
+- 2.0.3.0 日志系统重做：结构化行 `[时间] [级别] [来源] 正文`（NET/SERVICE/DIAG/CRASH/APP…），
+  内存 + 文件（512 KB × 3）+ **logcat**（`adb logcat -s StardustFlashLink`）三路输出；
+  崩溃捕获（`filesDir/crash/`，最多 10 份）、请求级日志（网络/耗时/结果）、每轮环境快照、
+  日志页级别/来源筛选 + 搜索 + 自动跟随 + 长按复制 + 崩溃横幅 + **一键诊断**（写 DIAG 日志并弹结论）
 
 ## 下一步
 
@@ -64,4 +68,6 @@
 - 本机**没有**模拟器/系统镜像（`emulator` 目录不存在），UI 只能靠真机验证；`adb devices` 当前为空
 - `git push` 到 github.com 需要网络可用（曾出现 Connection reset；`git ls-remote` 先探测一次）
 - 查 CI：`gh api repos/TSS-Small-sunshine/StardustFlashLink-Mobile/actions/runs`
+- 真机排障：`adb logcat -s StardustFlashLink`（业务日志已脱敏）；崩溃看 `adb logcat -b crash` 或 App 内日志页的 CRASH 筛选
+- 发布：打 tag `v*` 会触发 `Release APK` 流水线；正式签名需在仓库 Secrets 配 `SFL_KEYSTORE_BASE64` / `SFL_KEYSTORE_PASSWORD` / `SFL_KEY_ALIAS` / `SFL_KEY_PASSWORD`
 - 构建输出中文在 GBK 终端会乱码，看 `BUILD SUCCESSFUL` 即可
