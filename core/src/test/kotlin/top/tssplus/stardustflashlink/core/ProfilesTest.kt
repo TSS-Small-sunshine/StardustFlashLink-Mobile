@@ -125,5 +125,26 @@ class ProfilesTest {
         val result = ProfileBook().upsert("A", values, listOf(" Campus ", "", "campus", "Dorm"))
         assertEquals(listOf("Campus", "Dorm"), result.book.entries[0].matchSsids)
     }
+
+    @Test
+    fun 构造时后缀归一() {
+        assertEquals("", ProfileValues(suffix = "@xx").suffix)
+        assertEquals("", ProfileValues(suffix = "yd").suffix)
+        assertEquals("", ProfileValues().suffix)
+        assertEquals("@yd", ProfileValues(suffix = "@YD").suffix)
+    }
+
+    @Test
+    fun 方案里带运营商后缀且切换互不影响() {
+        val book = ProfileBook().upsert("宿舍", values.copy(suffix = "@yd"), listOf("Dorm")).book
+            .upsert("校园", values.copy(suffix = ""), listOf("Campus")).book
+        assertEquals("@yd", book.find("宿舍")?.values?.suffix)
+        assertEquals("", book.find("校园")?.values?.suffix)
+
+        // 覆盖方案时后缀跟着改，且只动这一份（切换方案 = 应用 values，后缀属于位置相关字段）
+        val changed = book.upsert("宿舍", values.copy(suffix = "@dx"), listOf("Dorm"))
+        assertEquals("@dx", changed.book.find("宿舍")?.values?.suffix)
+        assertEquals("", changed.book.find("校园")?.values?.suffix)
+    }
 }
 

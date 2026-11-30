@@ -54,6 +54,8 @@ internal fun ProfilesCard(
     onApplied: () -> Unit,
     onGoConfig: (() -> Unit)? = null,
     refreshTick: Int = 0,
+    // 新建/删除方案后通知外层刷新索引副标题；应用方案走 onApplied（会回索引）。
+    onChanged: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context) }
@@ -216,6 +218,15 @@ internal fun ProfilesCard(
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    // 方案会同时快照「当前运营商」：宿舍走 @yd、校园内无后缀，切换方案自动带上。
+                    Text(
+                        text = stringResource(
+                            R.string.profile_new_suffix,
+                            suffixLabel(context, prefs.suffix),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     Text(
                         text = stringResource(R.string.profile_snapshot_note),
                         style = MaterialTheme.typography.bodySmall,
@@ -245,6 +256,7 @@ internal fun ProfilesCard(
                         newSsids = ""
                         newErrors = emptyList()
                         Toast.makeText(context, R.string.profile_toast_created, Toast.LENGTH_SHORT).show()
+                        onChanged()
                     } else {
                         // 有错就不关闭对话框，用户改完名字可以直接重试。
                         newErrors = errors
@@ -275,6 +287,7 @@ internal fun ProfilesCard(
                             context.getString(R.string.profile_toast_deleted, deleteName),
                             Toast.LENGTH_SHORT,
                         ).show()
+                        onChanged()
                     } else {
                         Toast.makeText(context, R.string.profile_toast_delete_failed, Toast.LENGTH_SHORT).show()
                     }
@@ -374,6 +387,13 @@ private fun profileSummary(context: Context, profile: Profile): String {
         values.gateway.ifBlank { Prefs.DEFAULT_GATEWAY },
     )
     val interval = context.getString(R.string.profile_summary_interval, values.intervalMinutes)
+    // 方案现在会带运营商后缀：宿舍 @yd、校园内无后缀（校园用户）。
+    val suffix = if (values.suffix.isEmpty()) {
+        context.getString(R.string.profile_suffix_campus)
+    } else {
+        values.suffix
+    }
+    val suffixText = context.getString(R.string.profile_summary_suffix, suffix)
     val guard = context.getString(
         if (values.guardEnabled) R.string.profile_summary_guard_on else R.string.profile_summary_guard_off,
     )
@@ -382,7 +402,7 @@ private fun profileSummary(context: Context, profile: Profile): String {
     } else {
         context.getString(R.string.profile_summary_ssids, profile.matchSsids.size)
     }
-    return listOf(gateway, interval, guard, ssids).joinToString(" · ")
+    return listOf(gateway, interval, suffixText, guard, ssids).joinToString(" · ")
 }
 
 /** 方案卡片里固定出现的徽标 / 按钮文案，取一次给所有条目复用。 */

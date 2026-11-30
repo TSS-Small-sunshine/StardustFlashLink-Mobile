@@ -17,7 +17,10 @@ object ProfilesCodec {
 
     private const val FIELD_SEP = "\t"
     private const val LIST_SEP = ","
-    private const val FIELD_COUNT = 7
+
+    /** 2.0.2.0 起多一列 suffix；老版本存的是 7 列，decode 两种都要认。 */
+    private const val NEW_FIELD_COUNT = 8
+    private const val OLD_FIELD_COUNT = 7
 
     /** 方案集 → 多行文本；空方案集编码为空串。 */
     fun encode(book: ProfileBook): String = book.entries
@@ -39,10 +42,15 @@ object ProfilesCodec {
         return ProfileBook(out)
     }
 
-    /** 字段顺序：名字、网关、间隔、守卫开关、守卫 SSID、守卫网段、自动匹配 SSID。 */
+    /**
+     * 字段顺序：名字、网关、**运营商后缀**、间隔、守卫开关、守卫 SSID、守卫网段、自动匹配 SSID。
+     * suffix 紧跟网关（同属「位置相关字段」），放在固定位置，旧版本读到时因为列数不符会整体跳过。
+     */
     private fun encodeLine(profile: Profile): String = listOf(
         enc(profile.name),
         enc(profile.values.gateway),
+        // 正常构造已归一；这里再兜一次，防止 copy() 绕过构造入口把脏值写进方案文件。
+        enc(AccountSuffix.normalize(profile.values.suffix)),
         profile.values.intervalMinutes.toString(),
         if (profile.values.guardEnabled) "1" else "0",
         encList(profile.values.guardSsids),
@@ -54,11 +62,17 @@ object ProfilesCodec {
         val raw = line.removeSuffix("\r")
         if (raw.isEmpty()) return null
         val fields = raw.split(FIELD_SEP)
-        if (fields.size != FIELD_COUNT) return null
+        if (fields.size != NEW_FIELD_COUNT && fields.size != OLD_FIELD_COUNT) return null
+
+        // 旧格式没有 suffix 列，后面所有列左移一位；用 shift 统一按下标取，避免两套分支复制粘贴。
+        val hasSuffix = fields.size == NEW_FIELD_COUNT
+        val shift = if (hasSuffix) 1 else 0
+        val suffix = if (hasSuffix) dec(fields[2]) else ""
+
         val name = dec(fields[0]).trim()
         if (name.isEmpty()) return null
-        val interval = fields[2].toIntOrNull() ?: return null
-        val guardEnabled = when (fields[3]) {
+        val interval = fields[2 + shift].toIntOrNull() ?: return null
+        val guardEnabled = when (fields[3 + shift]) {
             "1", "true" -> true
             "0", "false" -> false
             else -> return null
@@ -67,12 +81,14 @@ object ProfilesCodec {
             name = name,
             values = ProfileValues(
                 gateway = dec(fields[1]),
+                // 非法后缀由 ProfileValues 构造统一降级为空串；这里不做判断，保持单一归一入口。
+                suffix = suffix,
                 intervalMinutes = interval,
                 guardEnabled = guardEnabled,
-                guardSsids = decList(fields[4]),
-                guardSubnets = decList(fields[5]),
+                guardSsids = decList(fields[4 + shift]),
+                guardSubnets = decList(fields[5 + shift]),
             ),
-            matchSsids = decList(fields[6]),
+            matchSsids = decList(fields[6 + shift]),
         )
     }
 

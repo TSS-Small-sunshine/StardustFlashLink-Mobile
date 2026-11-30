@@ -1,7 +1,13 @@
 package top.tssplus.stardustflashlink.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -115,6 +121,22 @@ fun StatusScreen(
     // 版本号只读一次包信息，放 remember 里，别让每次重组都碰 PackageManager。
     val versionName = remember { appVersionName(context) }
 
+    // SSID 需要运行时权限：13+ 用「附近设备」，8–12 用定位。
+    // 没有它，方案自动切换与网络位置守卫都拿不到 Wi-Fi 名（系统只返回 <unknown ssid>）。
+    val wifiPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.NEARBY_WIFI_DEVICES
+    } else {
+        Manifest.permission.ACCESS_FINE_LOCATION
+    }
+    var wifiPermissionGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, wifiPermission) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val wifiPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> wifiPermissionGranted = granted }
+
     val config = remember(configVersion) {
         val guard = prefs.guardConfig()
         ConfigSummary(
@@ -214,6 +236,16 @@ fun StatusScreen(
                 text = stringResource(R.string.hint_service_not_running),
                 actionLabel = stringResource(R.string.action_start_keepalive),
                 onAction = { KeepAliveService.start(context) },
+            )
+        }
+
+        if (!wifiPermissionGranted) {
+            HintCard(
+                icon = Icons.Default.Warning,
+                tone = PillTone.Info,
+                text = stringResource(R.string.hint_wifi_permission),
+                actionLabel = stringResource(R.string.action_grant_wifi),
+                onAction = { wifiPermissionLauncher.launch(wifiPermission) },
             )
         }
 

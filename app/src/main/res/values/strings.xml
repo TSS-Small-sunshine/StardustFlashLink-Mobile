@@ -31,6 +31,8 @@
     <string name="label_last_check">上次检查</string>
     <string name="label_online_since">在线起始</string>
     <string name="hint_not_configured">还没填账号密码，去配置页填好才能登录</string>
+    <string name="hint_wifi_permission">读取 Wi-Fi 名称需要「附近设备 / 定位」权限：没有它，配置方案的按 Wi-Fi 自动切换和网络位置守卫都拿不到 Wi-Fi 名。</string>
+    <string name="action_grant_wifi">去授权</string>
     <string name="hint_service_not_running">常驻服务未运行，锁屏或换网后不会自动重连</string>
     <string name="action_login">立即登录</string>
     <string name="action_go_config">去配置</string>
