@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只暴露「导出/诊断包」用到的那两处：cacheDir 与 filesDir/logs。 -->
+<paths>
+    <cache-path name="export" path="." />
+    <files-path name="logs" path="logs/" />
+</paths>

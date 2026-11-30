@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import top.tssplus.stardustflashlink.data.Prefs
-import top.tssplus.stardustflashlink.runtime.LinkRuntime
+import top.tssplus.stardustflashlink.data.AppLog
 
 /**
  * 开机 / 覆盖安装后拉起常驻服务。
@@ -23,9 +23,9 @@ class BootReceiver : BroadcastReceiver() {
 
         try {
             KeepAliveService.start(context)
-            LinkRuntime.log("开机自启：已拉起常驻服务")
+            AppLog.log("开机自启：已拉起常驻服务")
         } catch (t: Throwable) {
-            LinkRuntime.log("开机自启失败：" + (t.message ?: t.javaClass.simpleName))
+            AppLog.warn("开机自启失败：" + (t.message ?: t.javaClass.simpleName))
         }
     }
 }

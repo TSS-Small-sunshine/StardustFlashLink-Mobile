@@ -93,6 +93,21 @@ class NetworkMonitor(context: Context) {
         return fromCaps.ifEmpty { ssidFromWifiManager() }
     }
 
+    /**
+     * 当前默认网络上的本机 IPv4 地址（用于「网络位置守卫」的网段白名单）。
+     * 拿不到返回空列表——守卫对空信息 fail-open，不能因此静默不干活。
+     */
+    fun currentLocalIps(): List<String> {
+        return try {
+            val network = connectivity?.activeNetwork ?: return emptyList()
+            val properties = connectivity.getLinkProperties(network) ?: return emptyList()
+            properties.linkAddresses.mapNotNull { it.address?.hostAddress }
+                .filter { it.isNotBlank() && !it.contains(":") }
+        } catch (t: Throwable) {
+            emptyList()
+        }
+    }
+
     private fun publish(event: NetworkEvent) {
         val target = listener ?: return
         // onCapabilitiesChanged 在系统线程上可能连续触发；统一回主线程排序。

@@ -29,8 +29,9 @@ class DrcomAndroid(
         account: String,
         password: String,
         terminalType: Int,
+        suffix: String = "",
     ): LoginOutcome = withContext(Dispatchers.IO) {
-        client.login(gateway, params, account, password, terminalType)
+        client.login(gateway, params, account, password, terminalType, suffix)
     }
 
     /** 只有 reachable=true 时 online=false 才是「被踢下线」；连不上网关不能判成密码错。 */
