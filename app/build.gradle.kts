@@ -13,8 +13,8 @@ android {
         targetSdk = 34
 
         // 版本号规则见 docs/VERSIONING.md：MAJOR.MINOR.PATCH.SERIAL
-        versionCode = 2_000_200
-        versionName = "2.0.2.0"
+        versionCode = 2_000_300
+        versionName = "2.0.3.0"
     }
 
     buildTypes {

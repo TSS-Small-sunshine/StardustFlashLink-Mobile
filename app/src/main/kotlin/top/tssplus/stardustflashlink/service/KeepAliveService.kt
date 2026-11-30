@@ -1,5 +1,6 @@
 package top.tssplus.stardustflashlink.service
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,7 +8,9 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import androidx.core.content.ContextCompat
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -86,7 +89,7 @@ class KeepAliveService : Service() {
         when (intent?.action) {
             ACTION_RETRY_NOW -> {
                 policy.reset()
-                AppLog.log("收到「立即重试」")
+                AppLog.log("SERVICE", "收到「立即重试」")
                 KeepAliveAlarm.schedule(this)
                 wake.trySend(WakeReason.RetryNow)
             }
@@ -107,7 +110,7 @@ class KeepAliveService : Service() {
         if (::monitor.isInitialized) monitor.stop()
         KeepAliveAlarm.cancel(this)
         LinkRuntime.setRunning(false)
-        AppLog.log("常驻服务已停止")
+        AppLog.log("SERVICE", "常驻服务已停止")
         super.onDestroy()
     }
 
@@ -117,7 +120,7 @@ class KeepAliveService : Service() {
     }
 
     private fun onNetworkChanged(event: NetworkEvent) {
-        AppLog.log(
+        AppLog.log("SERVICE", 
             "网络变化：" + (if (event.connected) "已连接" else "已断开") +
                 (if (event.wifi) "（Wi-Fi " + event.ssid.ifEmpty { "未知" } + "）" else ""),
         )
@@ -128,7 +131,7 @@ class KeepAliveService : Service() {
     }
 
     private suspend fun runLoop() {
-        AppLog.log("常驻服务已启动")
+        AppLog.log("SERVICE", "常驻服务已启动")
         while (currentCoroutineContext().isActive) {
             try {
                 if (!prefs.isConfigured) {
@@ -139,14 +142,14 @@ class KeepAliveService : Service() {
                             gateway = prefs.gateway,
                         )
                     }
-                    AppLog.warn("跳过检查（未配置账号）")
+                    AppLog.warn("SERVICE", "跳过检查（未配置账号）")
                     waitFor(WAIT_UNCONFIGURED_SECONDS)
                     continue
                 }
 
                 // 没有 Wi-Fi 就别发请求：开着移动数据时这些请求会走蜂窝，网关不可达还白烧流量。
                 if (!client.hasWifi()) {
-                    AppLog.warn("跳过检查（未连接 Wi-Fi，避免走移动数据）")
+                    AppLog.warn("SERVICE", "跳过检查（未连接 Wi-Fi，避免走移动数据）")
                     updateSnapshot {
                         it.copy(
                             phase = LinkPhase.IDLE,
@@ -162,19 +165,33 @@ class KeepAliveService : Service() {
                 val gateway = prefs.gateway.ifBlank { Prefs.DEFAULT_GATEWAY }
                 val ssid = monitor.currentSsid()
                 val localIps = monitor.currentLocalIps()
+                // 每轮先把「环境」写清楚：出问题时这行就能区分「没连对 Wi-Fi / 没权限读 SSID / 守卫拦了」。
+                AppLog.log(
+                    "SERVICE",
+                    "环境：Wi-Fi=" + ssid.ifBlank { "<无权限读名称>" } +
+                        " ip=" + localIps.joinToString(",").ifBlank { "-" } +
+                        " SSID权限=" + ssidPermissionState() +
+                        " 守卫=" + (if (prefs.guardEnabled) "开" else "关"),
+                )
 
                 // 1) 自动方案切换必须在守卫判定之前：方案会改掉守卫白名单，先切再判。
                 val switched = runCatching { profileStore.maybeAutoSwitch(ssid) }.getOrDefault("")
                 if (switched.isNotEmpty()) {
-                    AppLog.log("已按当前 Wi-Fi（" + ssid + "）自动切换到配置方案「" + switched + "」")
+                    AppLog.log("SERVICE", "已按当前 Wi-Fi（" + ssid + "）自动切换到配置方案「" + switched + "」")
                 }
 
                 // 2) 网络位置守卫：不在校园网就跳过本轮（不算失败，不动退避）。
                 val guard = runCatching { prefs.guardConfig() }.getOrNull() ?: GuardConfig()
                 val decision = NetworkGuard.decide(guard, ssid, localIps)
                 updateSnapshot { it.copy(ssid = ssid) }
+                if (guard.enabled) {
+                    AppLog.log(
+                        "SERVICE",
+                        "网络位置守卫：" + (if (decision.allowed) "放行" else "拦截（" + decision.reason + "）"),
+                    )
+                }
                 if (!decision.allowed) {
-                    AppLog.log("跳过检查（不在校园网）：" + decision.reason)
+                    AppLog.log("SERVICE", "跳过检查（不在校园网）：" + decision.reason)
                     updateSnapshot {
                         it.copy(
                             phase = LinkPhase.IDLE,
@@ -195,18 +212,18 @@ class KeepAliveService : Service() {
                         ssid = ssid,
                     )
                 }
-                AppLog.log("开始检查 (reason=periodic)")
+                AppLog.log("SERVICE", "开始检查 (reason=periodic)")
 
                 // 只在「真的在发请求」时持锁，退避等待和巡检期间不占 WakeLock。
                 val probeDecision = withWakeLock { policy.onProbe(client.probe(gateway)) }
                 updateSnapshot { it.copy(lastCheckAtMillis = System.currentTimeMillis()) }
                 when (probeDecision) {
                     LinkDecision.OnlineNow -> {
-                        AppLog.log("已在线，无需登录")
+                        AppLog.log("SERVICE", "已在线，无需登录")
                         stayOnline(gateway)
                     }
                     LinkDecision.ReloginNow -> {
-                        AppLog.log("探测到离线，准备重登")
+                        AppLog.log("SERVICE", "探测到离线，准备重登")
                         loginAndSettle(gateway, rediscovered = false)
                     }
                     is LinkDecision.Wait -> waitThenRetry("网络不可达", probeDecision.seconds)
@@ -216,7 +233,7 @@ class KeepAliveService : Service() {
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
-                AppLog.error("循环异常：" + (t.message ?: t.javaClass.simpleName))
+                AppLog.error("SERVICE", "循环异常：" + (t.message ?: t.javaClass.simpleName))
                 waitThenRetry("内部异常", INTERNAL_ERROR_WAIT_SECONDS)
             }
         }
@@ -238,7 +255,7 @@ class KeepAliveService : Service() {
             )
         }
         val interval = intervalSeconds()
-        AppLog.log("在线确认，" + (interval / 60) + " 分钟后复查")
+        AppLog.log("SERVICE", "在线确认，" + (interval / 60) + " 分钟后复查")
         waitFor(interval)
     }
 
@@ -247,7 +264,7 @@ class KeepAliveService : Service() {
         updateSnapshot { it.copy(phase = LinkPhase.DISCOVERING, detail = "正在发现网关参数") }
         val params = withWakeLock { client.discover() }
         if (!params.isLoginReady) {
-            AppLog.warn("参数发现失败（缺 ip/mac/ac，可能没连校园 Wi-Fi）")
+            AppLog.warn("SERVICE", "参数发现失败（缺 ip/mac/ac，可能没连校园 Wi-Fi）")
             val failed = policy.onDiscoverFailed()
             when (failed) {
                 is LinkDecision.Wait -> waitThenRetry("参数发现失败", failed.seconds)
@@ -258,7 +275,7 @@ class KeepAliveService : Service() {
         }
 
         updateSnapshot { it.copy(userIp = params.userIp, acName = params.acName, ssid = monitor.currentSsid()) }
-        AppLog.log("参数就绪 ip=" + params.userIp + " ac=" + params.acName)
+        AppLog.log("SERVICE", "参数就绪 ip=" + params.userIp + " ac=" + params.acName)
         updateSnapshot { it.copy(phase = LinkPhase.LOGGING_IN, detail = "正在登录…") }
 
         val outcome = withWakeLock {
@@ -274,19 +291,19 @@ class KeepAliveService : Service() {
 
         when (val decided = policy.onLoginOutcome(outcome, rediscovered)) {
             LinkDecision.OnlineNow -> {
-                AppLog.log("登录成功")
+                AppLog.log("SERVICE", "登录成功")
                 stayOnline(gateway)
             }
             LinkDecision.RediscoverNow -> {
-                AppLog.log("AC 认证失败，重新发现参数后再试一次")
+                AppLog.log("SERVICE", "AC 认证失败，重新发现参数后再试一次")
                 loginAndSettle(gateway, rediscovered = true)
             }
             is LinkDecision.Wait -> {
-                AppLog.error("登录失败：" + outcomeText(outcome))
+                AppLog.error("SERVICE", "登录失败：" + outcomeText(outcome))
                 waitThenRetry(outcomeText(outcome), decided.seconds)
             }
             is LinkDecision.Halt -> {
-                AppLog.error("登录失败：" + decided.reason)
+                AppLog.error("SERVICE", "登录失败：" + decided.reason)
                 halt(decided.reason)
             }
             LinkDecision.ReloginNow -> loginAndSettle(gateway, rediscovered = rediscovered)
@@ -306,9 +323,9 @@ class KeepAliveService : Service() {
                 lastCheckAtMillis = System.currentTimeMillis(),
             )
         }
-        AppLog.warn(reason + "，" + waitSeconds + " 秒后重试")
+        AppLog.warn("SERVICE", reason + "，" + waitSeconds + " 秒后重试")
         val woken = waitFor(waitSeconds)
-        if (woken != null) AppLog.log("提前唤醒：" + woken.name)
+        if (woken != null) AppLog.log("SERVICE", "提前唤醒：" + woken.name)
         updateSnapshot { it.copy(nextRetryAtMillis = 0L) }
     }
 
@@ -322,10 +339,10 @@ class KeepAliveService : Service() {
                 nextRetryAtMillis = 0L,
             )
         }
-        AppLog.error("停止自动重试：" + reason)
+        AppLog.error("SERVICE", "停止自动重试：" + reason)
         val woken = wake.receive()
         policy.reset()
-        AppLog.log("恢复重试：" + woken.name)
+        AppLog.log("SERVICE", "恢复重试：" + woken.name)
     }
 
     /** 等 seconds 秒；返回 null 表示正常到点，非 null 表示被提前唤醒。 */
@@ -334,6 +351,20 @@ class KeepAliveService : Service() {
 
     /** 巡检间隔由用户配置（分钟，1..1440）。 */
     private fun intervalSeconds(): Int = prefs.intervalMinutes.coerceIn(1, 1440) * 60
+
+    /** SSID 读取权限状态：没有它，方案自动切换与位置守卫都拿不到 Wi-Fi 名。 */
+    private fun ssidPermissionState(): String {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.NEARBY_WIFI_DEVICES
+        } else {
+            Manifest.permission.ACCESS_FINE_LOCATION
+        }
+        return if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
+            "已授权"
+        } else {
+            "未授权"
+        }
+    }
 
     private suspend fun <T> withWakeLock(block: suspend () -> T): T {
         val power = getSystemService(PowerManager::class.java)

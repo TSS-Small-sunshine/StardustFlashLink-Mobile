@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -176,7 +177,9 @@ private fun AboutPage(
         }
 
         SectionTitle(stringResource(R.string.about_section_update))
-        Card(shape = MaterialTheme.shapes.large) {
+        Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    shape = MaterialTheme.shapes.large) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 AboutRow(
                     icon = Icons.Default.Refresh,
@@ -194,7 +197,9 @@ private fun AboutPage(
         }
 
         SectionTitle(stringResource(R.string.about_section_more))
-        Card(shape = MaterialTheme.shapes.large) {
+        Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    shape = MaterialTheme.shapes.large) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 AboutRow(
                     icon = Icons.Default.Share,
@@ -260,7 +265,9 @@ private fun DisclaimerPage(
             )
         }
 
-        Card(shape = MaterialTheme.shapes.large) {
+        Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    shape = MaterialTheme.shapes.large) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

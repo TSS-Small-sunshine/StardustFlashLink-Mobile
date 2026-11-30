@@ -23,9 +23,9 @@ class BootReceiver : BroadcastReceiver() {
 
         try {
             KeepAliveService.start(context)
-            AppLog.log("开机自启：已拉起常驻服务")
+            AppLog.log("SERVICE", "开机自启：已拉起常驻服务")
         } catch (t: Throwable) {
-            AppLog.warn("开机自启失败：" + (t.message ?: t.javaClass.simpleName))
+            AppLog.warn("SERVICE", "开机自启失败：" + (t.message ?: t.javaClass.simpleName))
         }
     }
 }

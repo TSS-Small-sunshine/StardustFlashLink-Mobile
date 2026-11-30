@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -152,19 +153,26 @@ fun StatusScreen(
     var metrics by remember { mutableStateOf<LinkMetrics.Summary?>(null) }
     var metricsLoaded by remember { mutableStateOf(false) }
     var lastErrorLine by remember { mutableStateOf("") }
+    var hasCrash by remember { mutableStateOf(false) }
     LaunchedEffect(configVersion) {
         metricsLoaded = false
         // 读文件 + 逐行解析都可能在几千行量级，统一丢到 IO 线程，避免进页面时掉帧。
-        val (summary, latestError) = withContext(Dispatchers.IO) {
+        // 崩溃记录一并在这次 IO 里查，省得页面再多一次主线程外调度。
+        val (summary, latestError, crash) = withContext(Dispatchers.IO) {
             try {
                 val lines = logStore.allLines()
-                LinkMetrics.summarize(lines, System.currentTimeMillis()) to latestErrorLine(lines)
+                Triple(
+                    LinkMetrics.summarize(lines, System.currentTimeMillis()),
+                    latestErrorLine(lines),
+                    logStore.lastCrashFile() != null,
+                )
             } catch (t: Throwable) {
-                null to ""
+                Triple(null, "", false)
             }
         }
         metrics = summary
         lastErrorLine = latestError
+        hasCrash = crash
         metricsLoaded = true
     }
 
@@ -195,6 +203,12 @@ fun StatusScreen(
     } else {
         none
     }
+    // 有错误才给「去日志页筛 ERROR」的副标题；没有错误时这张卡不该暗示有线索。
+    val lastErrorHint = if (lastErrorLine.isNotBlank()) {
+        stringResource(R.string.status_kpi_error_hint)
+    } else {
+        null
+    }
 
     Column(
         modifier = modifier
@@ -207,7 +221,7 @@ fun StatusScreen(
 
         HeroCard(
             phase = snapshot.phase,
-            userIp = snapshot.userIp.ifBlank { none },
+            userIp = snapshot.userIp,
             ssid = snapshot.ssid,
             acName = snapshot.acName,
             gateway = snapshot.gateway.ifBlank { prefs.gateway },
@@ -255,6 +269,7 @@ fun StatusScreen(
             recoverText = recoverText,
             lastCheckText = formatShort(snapshot.lastCheckAtMillis),
             lastErrorText = lastErrorLine.ifBlank { errorNone },
+            lastErrorHint = lastErrorHint,
             retryAtMillis = snapshot.nextRetryAtMillis,
             lastCheckAtMillis = snapshot.lastCheckAtMillis,
             running = running,
@@ -263,6 +278,11 @@ fun StatusScreen(
         )
 
         MetricsCard(metrics = summary, loaded = metricsLoaded)
+
+        // 上次运行崩溃过：放在保活卡上方，提醒用户去日志页筛 CRASH。
+        if (hasCrash) {
+            CrashHintCard()
+        }
 
         KeepAliveCard(
             running = running,
@@ -329,6 +349,8 @@ private fun HeroCard(
 ) {
     // animateContentSize：SSID/AC 出现或消失时卡片高度平滑过渡，不会「跳一格」。
     Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(),
@@ -355,13 +377,22 @@ private fun HeroCard(
                     )
                     AnimatedPill(text = phaseLabel(phase), tone = phaseTone(phase))
                 }
-                Text(
-                    text = userIp,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (userIp.isBlank()) {
+                    // 还没拿到本机 IP 时不要画一个巨型「—」，那看起来像坏了。
+                    Text(
+                        text = stringResource(R.string.status_ip_unknown),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = userIp,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (ssid.isNotBlank()) {
                         Pill(text = stringResource(R.string.status_chip_ssid, ssid), tone = PillTone.Neutral)
@@ -411,6 +442,7 @@ private fun KpiGrid(
     recoverText: String,
     lastCheckText: String,
     lastErrorText: String,
+    lastErrorHint: String?,
     retryAtMillis: Long,
     lastCheckAtMillis: Long,
     running: Boolean,
@@ -458,6 +490,7 @@ private fun KpiGrid(
             value = lastErrorText,
             compact = true,
             maxLines = 2,
+            footnote = lastErrorHint,
         )
         KpiCardSlot(
             modifier = Modifier.weight(1f),
@@ -481,8 +514,11 @@ private fun KpiCard(
     value: String,
     compact: Boolean = false,
     maxLines: Int = 1,
+    footnote: String? = null,
 ) {
-    Card(modifier = modifier, shape = MaterialTheme.shapes.large) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    modifier = modifier, shape = MaterialTheme.shapes.large) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = label,
@@ -501,6 +537,16 @@ private fun KpiCard(
                 maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (footnote != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = footnote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -512,7 +558,9 @@ private fun KpiCardSlot(
     label: String,
     content: @Composable () -> Unit,
 ) {
-    Card(modifier = modifier, shape = MaterialTheme.shapes.large) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    modifier = modifier, shape = MaterialTheme.shapes.large) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = label,
@@ -563,7 +611,9 @@ private fun NextCheckCountdown(
 /** 连接质量卡：数字 + 一行说明（柱状图暂不做，先把能解释清楚的信息给足）。 */
 @Composable
 private fun MetricsCard(metrics: LinkMetrics.Summary?, loaded: Boolean) {
-    Card(shape = MaterialTheme.shapes.large) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    shape = MaterialTheme.shapes.large) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -600,41 +650,16 @@ private fun MetricsCard(metrics: LinkMetrics.Summary?, loaded: Boolean) {
                 )
 
                 else -> {
-                    // 用安全调用把可空值先收敛成局部变量，避免依赖跨 lambda 的智能转换。
+                    // 在线率 / 掉线重登 / 平均恢复已经在上面 KPI 卡里了，这里只给「样本量」与来源，
+                    // 避免同一组数字在一页里出现两遍（用户反馈过「信息重复、位置很怪」）。
                     val checks = metrics?.checks ?: 0
                     val skip = metrics?.skip ?: 0
                     val fail = metrics?.fail ?: 0
-                    val relogin = metrics?.relogin ?: 0
-                    val uptime = metrics?.uptimePct
-                    val recoverMs = metrics?.avgRecoverMs
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        MetricCell(
-                            modifier = Modifier.weight(1f),
-                            label = stringResource(R.string.metrics_uptime),
-                            value = if (uptime != null) {
-                                stringResource(R.string.metrics_uptime_value, uptime)
-                            } else {
-                                stringResource(R.string.value_none)
-                            },
-                        )
-                        MetricCell(
-                            modifier = Modifier.weight(1f),
-                            label = stringResource(R.string.metrics_relogin),
-                            value = stringResource(R.string.metrics_count_value, relogin),
-                        )
-                        MetricCell(
-                            modifier = Modifier.weight(1f),
-                            label = stringResource(R.string.metrics_recover),
-                            value = if (recoverMs != null) {
-                                stringResource(R.string.metrics_recover_value, recoverMs / 1000.0)
-                            } else {
-                                stringResource(R.string.value_none)
-                            },
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.metrics_source),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text(
                         text = stringResource(
@@ -679,7 +704,9 @@ private fun KeepAliveCard(
     onToggle: (Boolean) -> Unit,
     onOpenGuide: () -> Unit,
 ) {
-    Card(shape = MaterialTheme.shapes.large) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    shape = MaterialTheme.shapes.large) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -768,6 +795,8 @@ private fun ConfigSummaryCard(
     onOpenProfiles: () -> Unit,
 ) {
     Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onGoConfig),
@@ -828,6 +857,38 @@ private fun ConfigSummaryCard(
     }
 }
 
+/** 上次崩溃提示卡：不跳转（AppScaffold 没给回调），只把「去哪看」说清楚。 */
+@Composable
+private fun CrashHintCard() {
+    Card(shape = MaterialTheme.shapes.large) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Warning,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.error,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.status_crash_card_title),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = stringResource(R.string.status_crash_card_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** 提示卡：一个图标 + 一句话 + 一个药丸动作。 */
 @Composable
 private fun HintCard(
@@ -838,7 +899,9 @@ private fun HintCard(
     onAction: () -> Unit,
 ) {
     val (fg, _) = pillColors(tone)
-    Card(shape = MaterialTheme.shapes.large) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    shape = MaterialTheme.shapes.large) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

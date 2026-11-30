@@ -11,23 +11,31 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
+ * 一条结构化日志（data 层对外查询结果）。
+ *
+ * 为什么不直接用 core 的 LogEvent：runtime 包里已有 `LogLine(atMillis, text)`，
+ * 而 data 层的查询结果要带 level/tag，两份模型分开命名，谁也不会误用错的那个。
+ */
+data class LogEntry(val atMillis: Long, val level: String, val tag: String, val text: String)
+
+/**
  * 文件日志：`filesDir/logs/sfl.log`，单文件 512 KB 封顶，最多 3 份归档（sfl.log.1/.2/.3）。
  *
  * 为什么自己写轮转：项目硬约束不引第三方，java.util.logging.FileHandler 又不好控制大小与文件名；
  * 需求只有「单文件封顶 + 固定份数」，几十行比一个依赖划算。
  *
- * 行格式必须与 :core 的 [LogEvents.format] 完全一致——[top.tssplus.stardustflashlink.core.LinkMetrics]
- * 靠这个格式反解在线率/掉线次数，格式一歪指标就全空。
+ * 行格式只有一处定义——:core 的 [LogEvents]：写用 format、读用 parse。
+ * [top.tssplus.stardustflashlink.core.LinkMetrics] 也靠它反解指标，data 层绝不能再拼一份格式，
+ * 否则格式漂移时指标会静默归零。
  */
 class LogStore(context: Context) {
 
+    // 服务循环与界面可能各自 new 一个实例读写同一批文件，所以锁放在 companion 里共用（见 LOCK）。
     private val appContext = context.applicationContext
     private val dir = File(appContext.filesDir, DIR_NAME)
 
-    /** 服务循环与界面可能各自 new 一个实例读写同一批文件，所以锁放在 companion 里共用。 */
-
-    fun append(level: String, text: String) {
-        val bytes = (formatLine(level, text) + "\n").toByteArray(Charsets.UTF_8)
+    fun append(level: String, tag: String, text: String) {
+        val bytes = (formatLine(level, tag, text) + "\n").toByteArray(Charsets.UTF_8)
         synchronized(LOCK) {
             try {
                 ensureDir()
@@ -39,22 +47,45 @@ class LogStore(context: Context) {
         }
     }
 
-    /** 老→新的最后 [limit] 行；limit <= 0 返回空。 */
-    fun recent(limit: Int = 500): List<String> {
+    /** 兼容旧调用（无 tag）：等价于 tag 为空串。 */
+    fun append(level: String, text: String) = append(level, "", text)
+
+    /**
+     * 最后 [limit] 条结构化日志，老→新。
+     * 每个查询入口都只读一次文件再映射，不做「读一遍拿字符串、再读一遍解析」这种重复 IO。
+     */
+    fun recent(limit: Int = 500): List<LogEntry> = readTail(limit)
+
+    /** 最后 [limit] 条原始文件行（老→新）。给还没迁移到 [LogEntry] 的调用点过渡用。 */
+    fun recentLines(limit: Int = 500): List<String> {
         if (limit <= 0) return emptyList()
-        // 进锁读：避免读到 append 写了一半的尾部。
         return synchronized(LOCK) { readLines(baseFile).takeLast(limit) }
     }
 
-    /** sfl.log.3 → .2 → .1 → sfl.log，老→新（指标推导要按时间顺序看）。 */
-    fun allLines(): List<String> {
-        val lines = ArrayList<String>()
-        synchronized(LOCK) {
-            for (i in MAX_BACKUPS downTo 1) lines += readLines(archive(i))
-            lines += readLines(baseFile)
+    /**
+     * 结构化查询。level/tag/keyword 为 null（或空串）= 不筛；结果老→新，取最新 [limit] 条。
+     * 查询跨全部归档：用户要找的往往是「昨天那次掉线」，只看当前文件会漏。
+     */
+    fun query(level: String?, tag: String?, keyword: String?, limit: Int = 500): List<LogEntry> {
+        if (limit <= 0) return emptyList()
+        val wantLevel = level?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
+        val wantTag = tag?.trim()?.takeIf { it.isNotEmpty() }
+        val keywordText = keyword?.trim()?.takeIf { it.isNotEmpty() }
+        val entries = synchronized(LOCK) { allLinesLocked() }.mapNotNull(::toEntry)
+        val matched = entries.filter { entry ->
+            (wantLevel == null || entry.level.uppercase() == wantLevel) &&
+                (wantTag == null || entry.tag.equals(wantTag, ignoreCase = true)) &&
+                (
+                    keywordText == null ||
+                        entry.text.contains(keywordText, ignoreCase = true) ||
+                        entry.tag.contains(keywordText, ignoreCase = true)
+                    )
         }
-        return lines
+        return matched.takeLast(limit)
     }
+
+    /** sfl.log.3 → .2 → .1 → sfl.log，老→新（指标推导要按时间顺序看）。 */
+    fun allLines(): List<String> = synchronized(LOCK) { allLinesLocked() }
 
     fun clear() {
         synchronized(LOCK) {
@@ -74,6 +105,26 @@ class LogStore(context: Context) {
             0L
         }
     }
+
+    /** 当前文件行数（流式数，不把整份文件读成 List，也不为统计再读第二遍）。 */
+    fun lineCount(): Int = synchronized(LOCK) {
+        try {
+            if (!baseFile.isFile) {
+                0
+            } else {
+                baseFile.bufferedReader(Charsets.UTF_8).use { reader ->
+                    var count = 0
+                    while (reader.readLine() != null) count++
+                    count
+                }
+            }
+        } catch (_: Throwable) {
+            0
+        }
+    }
+
+    /** 最近一次崩溃文件（没有返回 null）；日志页「上次崩溃」入口用。 */
+    fun lastCrashFile(): File? = CrashLog.latestFile(appContext)
 
     /**
      * 导出到缓存目录再返回：分享时原文件还在被服务追加，直接分享会读到写了一半的尾部。
@@ -103,11 +154,31 @@ class LogStore(context: Context) {
         return target
     }
 
-    private fun formatLine(level: String, text: String): String = try {
-        LogEvents.format(System.currentTimeMillis(), level, text)
+    /** 只读当前文件的尾部，一次读取一次解析。 */
+    private fun readTail(limit: Int): List<LogEntry> {
+        if (limit <= 0) return emptyList()
+        return synchronized(LOCK) {
+            readLines(baseFile).takeLast(limit).mapNotNull(::toEntry)
+        }
+    }
+
+    private fun toEntry(line: String): LogEntry? {
+        val event = LogEvents.parse(line) ?: return null
+        return LogEntry(event.atMillis, event.level, event.tag, event.text)
+    }
+
+    private fun allLinesLocked(): List<String> {
+        val lines = ArrayList<String>()
+        for (i in MAX_BACKUPS downTo 1) lines += readLines(archive(i))
+        lines += readLines(baseFile)
+        return lines
+    }
+
+    private fun formatLine(level: String, tag: String, text: String): String = try {
+        LogEvents.format(System.currentTimeMillis(), level, tag, text)
     } catch (_: Throwable) {
         // 格式器是纯函数，理论上不会抛；真出错也不能因为日志把调用点带崩。
-        "[" + level + "] " + text
+        "[" + level + "] " + (if (tag.isEmpty()) "" else "[" + tag + "] ") + text
     }
 
     private fun readLines(file: File): List<String> = try {

@@ -104,6 +104,8 @@
     <string name="status_open_profiles">配置方案</string>
 
     <!-- 状态页 · 连接质量（近 7 天，从文件日志推导） -->
+    <string name="status_ip_unknown">未获取本机 IP</string>
+    <string name="metrics_source">数据来自本地日志（进程重启 / 升级不会清零）</string>
     <string name="metrics_title">连接质量（近 7 天）</string>
     <string name="metrics_uptime">在线率</string>
     <string name="metrics_relogin">掉线重登</string>
@@ -140,6 +142,10 @@
     <string name="log_action_refresh">刷新</string>
     <string name="log_action_export">导出</string>
     <string name="log_action_diagnostics">诊断包</string>
+    <string name="log_action_selfcheck">一键诊断</string>
+    <string name="log_selfcheck_running">诊断中…</string>
+    <string name="log_selfcheck_title">诊断结果（已写入日志 · 来源 DIAG）</string>
+    <string name="action_close">关闭</string>
     <string name="log_share_chooser">分享文件</string>
     <string name="log_export_failed">导出失败：%1$s</string>
     <string name="log_cleared">日志已清空</string>
@@ -190,6 +196,32 @@
     <string name="about_disclaimer_sec3_body">账号与密码的保管、使用该账号产生的一切行为及后果，由你自行承担；因违反学校网络规定导致的断网、纪律处分等，与本软件作者无关。</string>
     <string name="about_disclaimer_sec4_title">免责条款</string>
     <string name="about_disclaimer_sec4_body">本软件按「现状」提供，作者不对可用性、兼容性或认证结果做任何担保；因学校门户升级、网络故障、设备差异导致的登录失败，作者不承担责任。若你不接受上述条款，请停止使用并卸载本软件。</string>
+
+    <!-- ===== 2.0.2.0 日志页重做：工具行 / 级别与来源过滤 / 搜索 / 崩溃横幅 ===== -->
+    <string name="log_auto_follow">自动跟随</string>
+    <string name="log_filter_all">全部</string>
+    <string name="log_level_info">信息</string>
+    <string name="log_level_warn">警告</string>
+    <string name="log_level_error">错误</string>
+    <string name="log_tag_app">应用</string>
+    <string name="log_tag_net">网络</string>
+    <string name="log_tag_service">服务</string>
+    <string name="log_tag_data">数据</string>
+    <string name="log_tag_config">配置</string>
+    <string name="log_tag_ui">界面</string>
+    <string name="log_tag_crash">崩溃</string>
+    <string name="log_search_hint">搜索日志…</string>
+    <string name="log_stats">%1$d 行 · 文件 %2$s KB</string>
+    <string name="log_crash_banner">上次运行崩溃过：%1$s（点此筛选 CRASH 日志）</string>
+    <string name="log_crash_banner_generic">上次运行崩溃过（点此筛选 CRASH 日志）</string>
+    <string name="log_empty_filtered">没有匹配的日志，试试清空筛选</string>
+    <string name="log_copied">已复制</string>
+    <string name="log_copy_label">星尘闪连日志</string>
+
+    <!-- 状态页崩溃提示 / 错误卡副标题 -->
+    <string name="status_kpi_error_hint">可在日志页筛选 ERROR</string>
+    <string name="status_crash_card_title">上次运行崩溃过</string>
+    <string name="status_crash_card_sub">去日志页筛选 CRASH 查看详情</string>
 
     <!-- 通知（KeepAliveService） -->
     <string name="notif_channel_name">在线保持</string>

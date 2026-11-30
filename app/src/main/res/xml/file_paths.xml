@@ -3,4 +3,6 @@
 <paths>
     <cache-path name="export" path="." />
     <files-path name="logs" path="logs/" />
+    <!-- 崩溃堆栈（脱敏后）可直接分享给开发者 -->
+    <files-path name="crash" path="crash/" />
 </paths>
